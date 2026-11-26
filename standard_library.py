@@ -431,6 +431,17 @@ def build_utilities(runtime):
         kind = args[1] if len(args) == 2 and args[1] is not None else 2
         return digest.digest().decode("latin-1") if kind == 1 else digest.hexdigest()
 
+    def b_strtokarr(args):
+        # TDN: cada caractere de cToken e um separador; tokens vazios sao descartados
+        # (exemplo do TDN: "A,,B" -> {"A", "B"}); o texto vai ate o primeiro Chr(0).
+        count("StrTokArr", args, 2)
+        value = text("StrTokArr", args[0]).split("\0", 1)[0]
+        separators = text("StrTokArr", args[1])
+        if not separators:
+            return [value] if value else []
+        pattern = "[" + re.escape(separators) + "]"
+        return [part for part in re.split(pattern, value) if part != ""]
+
     def b_decode64(args):
         count("Decode64", args, 1)
         try:
@@ -474,5 +485,5 @@ def build_utilities(runtime):
         "ARRAY": b_array, "AFILL": b_afill, "ACOPY": b_acopy,
         "ADEL": b_adel, "AINS": b_ains, "ATAIL": b_atail, "AEVAL": b_aeval,
         "FERROR": b_ferror, "SECONDS": b_seconds,
-        "PCOUNT": b_pcount, "ENCODE64": b_encode64, "DECODE64": b_decode64, "SHA256": b_sha256,
+        "PCOUNT": b_pcount, "ENCODE64": b_encode64, "DECODE64": b_decode64, "SHA256": b_sha256, "STRTOKARR": b_strtokarr,
     }

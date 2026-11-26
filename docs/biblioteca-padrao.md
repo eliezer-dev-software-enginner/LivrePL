@@ -1,10 +1,10 @@
 # Biblioteca padrao do LivrePL
 
-Atualizacao: 05/10/2026. O interpretador registra 74 funcoes (26/11/2026: JsonObject, PCount, Encode64, Decode64 e SHA256) sem depender de TestLab, AppServer ou banco.
+Atualizacao: 05/10/2026. O interpretador registra 75 funcoes (26/11/2026: JsonObject, PCount, Encode64, Decode64, SHA256 e StrTokArr) sem depender de TestLab, AppServer ou banco.
 
 | Grupo | Funcoes |
 |---|---|
-| Texto e conversao | Encode64, Decode64, SHA256, Len, Str, CValToChar, AllTrim, Upper, Lower, SubStr, Val, Space, PadR, PadL, StrTran, Chr, At, Left, EncodeUTF8, Transform, Right, Replicate, RAt, LTrim, RTrim, Trim, Asc, StrZero, PadC |
+| Texto e conversao | Encode64, Decode64, SHA256, StrTokArr, Len, Str, CValToChar, AllTrim, Upper, Lower, SubStr, Val, Space, PadR, PadL, StrTran, Chr, At, Left, EncodeUTF8, Transform, Right, Replicate, RAt, LTrim, RTrim, Trim, Asc, StrZero, PadC |
 | Arrays | AAdd, ASize, ALen, AClone, AScan, Array, AFill, ACopy, ADel, AIns, ATail, AEval |
 | Datas e relogio | Date, Time, CToD, DToC, SToD, DToS, Day, Month, Year, Seconds |
 | Numeros e condicoes | IIf, Round, Int, Abs, Max, Min, Empty |
@@ -32,6 +32,7 @@ As 23 novas funcoes sao SToD, DToS, Day, Month, Year, Right, Replicate, RAt, LTr
 - Transform cobre numero com casas decimais/separadores, @E, @! e datas. Nao implementa todo o catalogo de pictures. PadC aceita preenchimento opcional; PadL/PadR mantem o comportamento anterior.
 - JsonObject segue a classe nativa do AppServer: `JsonObject():New()`, leitura/gravacao por `o["chave"]` (chave ausente devolve NIL; chaves diferenciam maiusculas), `FromJson` (NIL em sucesso, texto do erro em falha; array na raiz e recusado), `ToJson` compacto, `GetNames`, `HasProperty`, `DelName`, `GetJsonObject`, `GetJsonText` e `GetJsonValue(cChave, @xValor, @cTipo)`. `ValType` devolve `J`. Datas nao sao serializadas implicitamente: `ToJson` falha pedindo conversao com `DToS`.
 - PCount devolve quantos argumentos a funcao ou metodo corrente recebeu.
+- StrTokArr segue o TDN: cada caractere do segundo argumento e um separador e tokens vazios sao descartados ("A,,B" -> {"A", "B"}).
 - SHA256 segue o TDN: sem segundo argumento ou com 2, devolve o hash hexadecimal minusculo (64 caracteres); com 1, os 32 bytes brutos. O texto e lido como Latin-1 (UTF-8 se tiver caracteres fora dele).
 - Encode64/Decode64 usam base64 sobre os bytes Latin-1 do texto (UTF-8 quando o texto tiver caracteres fora do Latin-1); Decode64 de texto invalido devolve vazio.
 - Alert e ConOut escrevem no terminal; Alert nao abre dialogo nem oferece selecao de botoes.

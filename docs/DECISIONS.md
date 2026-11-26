@@ -203,3 +203,9 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
 - **Contexto:** `UGAP013P.tlpp` usa `10 ^ nDigitos` e `SHA256(cTexto, 2)`.
 - **Decisoes:** `^` e sinonimo de `**` (mesmo token, precedencia e associatividade a direita); `SHA256` segue o TDN (2 ou omitido = hexadecimal, 1 = bruto), conferido com o exemplo do proprio TDN.
 - **Validacao:** suite completa (132).
+
+## 2026-11-26 — `BEGIN TRANSACTION` como bloco e `StrTokArr` (FAT010)
+
+- **Contexto:** a FAT010 usa `DisarmTransaction()` + `Break` dentro de `Begin Transaction` e `StrTokArr` para ler as opcoes `X3_CBOX`.
+- **Decisoes:** `BEGIN TRANSACTION ... END TRANSACTION` vira o no `TransactionStmt` (o comando do Protheus abre um `BEGIN SEQUENCE`): `Break` segue para depois do bloco; o interpretador chama `begin_transaction`, `end_transaction` e, quando um erro atravessa o bloco, `abort_transaction`, vazios aqui e sobrescritos por quem simula tabelas (AdvPLab). `StrTokArr` segue o TDN, conferido com a imagem do exemplo: cada caractere do token separa e tokens vazios sao descartados.
+- **Validacao:** suite completa (135).

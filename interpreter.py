@@ -12,7 +12,7 @@ if __package__:
         WhileLoop, Return, PrintStmt, LoopStmt, ExitStmt, ExprStmt, BinOp,
         UnaryOp, Literal, Identifier, ReferenceArg, ArrayLiteral, Index, Call,
         CaseStmt, SequenceStmt, BlockLiteral, MemberAccess, MethodCall,
-        TryStmt, AssignExpr, ExprList,
+        TryStmt, AssignExpr, ExprList, TransactionStmt,
     )
     from .naming import NamePolicy
     from .advpl_date import AdvPLDate
@@ -23,7 +23,7 @@ else:
         WhileLoop, Return, PrintStmt, LoopStmt, ExitStmt, ExprStmt, BinOp,
         UnaryOp, Literal, Identifier, ReferenceArg, ArrayLiteral, Index, Call,
         CaseStmt, SequenceStmt, BlockLiteral, MemberAccess, MethodCall,
-        TryStmt, AssignExpr, ExprList,
+        TryStmt, AssignExpr, ExprList, TransactionStmt,
     )
     from naming import NamePolicy
     from advpl_date import AdvPLDate
@@ -223,6 +223,17 @@ class Interpreter:
                 bucket[upper] = value
         else:
             raise AdvPLRuntimeError(f"Tipo de declaração desconhecido: {kind}")
+
+    # Ganchos de BEGIN/END TRANSACTION: sem banco, o LivrePL nao faz nada; um ambiente
+    # que simule tabelas (como o AdvPLab) sobrescreve para gravar e desfazer.
+    def begin_transaction(self):
+        pass
+
+    def end_transaction(self):
+        pass
+
+    def abort_transaction(self):
+        pass
 
     def lookup(self, name):
         upper = self.name_policy.key(name)
@@ -457,6 +468,17 @@ class Interpreter:
                     return
             if stmt.otherwise_body is not None:
                 self.exec_block(stmt.otherwise_body)
+
+        elif isinstance(stmt, TransactionStmt):
+            self.begin_transaction()
+            try:
+                self.exec_block(stmt.body)
+            except ThrownException:
+                pass  # BREAK: segue para depois do END TRANSACTION
+            except BaseException:
+                self.abort_transaction()
+                raise
+            self.end_transaction()
 
         elif isinstance(stmt, SequenceStmt):
             try:

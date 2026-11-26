@@ -103,6 +103,12 @@ class SequenceStmt:
         self.recover_var = recover_var  # nome em RECOVER USING x, ou None
         self.recover_body = recover_body
 
+class TransactionStmt:
+    """BEGIN TRANSACTION ... END TRANSACTION. No AdvPL o comando vira BeginTran() +
+    BEGIN SEQUENCE ... END SEQUENCE + EndTran(): BREAK salta para o fim do bloco."""
+    def __init__(self, body):
+        self.body = body
+
 class TryStmt:
     def __init__(self, body, catch_var, catch_body, finally_body):
         self.body = body
@@ -382,6 +388,8 @@ class Parser:
                 return self.parse_docase()
             return self.parse_while()
         if t == TokenType.BEGIN:
+            if self.is_word("TRANSACTION", 1):
+                return self.parse_transaction()
             return self.parse_sequence()
         if t == TokenType.RETURN:
             return self.parse_return()
@@ -583,6 +591,17 @@ class Parser:
             otherwise_body = self.parse_statement_list(stop_types=(TokenType.ENDCASE,))
         self.expect(TokenType.ENDCASE)
         return CaseStmt(branches, otherwise_body)
+
+    def parse_transaction(self):
+        self.expect(TokenType.BEGIN)
+        self.advance()  # TRANSACTION
+        self.skip_terminator()
+        body = self.parse_statement_list(stop_types=(TokenType.END,))
+        if self.at(TokenType.END) and not self.is_word("TRANSACTION", 1):
+            raise ParseError(f"END sem TRANSACTION na linha {self.current().line}")
+        self.expect(TokenType.END)
+        self.advance()  # TRANSACTION
+        return TransactionStmt(body)
 
     def parse_sequence(self):
         self.expect(TokenType.BEGIN)

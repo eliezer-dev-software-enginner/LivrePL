@@ -130,6 +130,39 @@ class ExpressionAndBlockTests(unittest.TestCase):
             "Local c := Encode64('usuario:senha')\nReturn {c, Decode64(c)}"
         ))
 
+    def test_begin_transaction_break_jumps_to_end(self):
+        self.assertEqual(["antes", "depois do bloco"], run_main(
+            "Local aLog := {}\nBegin Transaction\n    AAdd(aLog, 'antes')\n    Break\n"
+            "    AAdd(aLog, 'nao roda')\nEnd Transaction\nAAdd(aLog, 'depois do bloco')\nReturn aLog"
+        ))
+
+    def test_transaction_hooks_and_error(self):
+        source = ("Function Main()\n    Begin Transaction\n        x := 1 / 0\n    End Transaction\n"
+                  "Return Nil\n")
+        program = parse_source(source)
+        from interpreter import Interpreter
+        calls = []
+
+        class Hooked(Interpreter):
+            def begin_transaction(self):
+                calls.append("begin")
+
+            def end_transaction(self):
+                calls.append("end")
+
+            def abort_transaction(self):
+                calls.append("abort")
+
+        with self.assertRaises(Exception):
+            Hooked(program).run("Main")
+        self.assertEqual(["begin", "abort"], calls)
+
+    def test_strtokarr_follows_tdn_example(self):
+        self.assertEqual([["A"], ["B"], [], ["A", "B"], ["A", "B"], ["A", "B", "C"]], run_main(
+            "Return {StrTokArr('A,', ','), StrTokArr(',B', ','), StrTokArr(',', ','), "
+            "StrTokArr('A,,B', ','), StrTokArr('A,,,B', ','), StrTokArr('A,B-C', ',-')}"
+        ))
+
     def test_caret_is_power(self):
         self.assertEqual([1000, 512, True], run_main(
             "Local n := 3\nReturn {10 ^ n, 2 ^ 3 ^ 2, 2 ** 3 == 2 ^ 3}"
