@@ -1,21 +1,23 @@
 # AI_RULES.md — Regras do assistente de IA
 
-## Regra 1: Nunca fazer push diretamente
+## Regra 1: Commit e push liberados
 
-O assistente de IA **não deve executar `git push`** por conta própria, em nenhuma circunstancia, salvo pedido explicito do usuario no momento.
+Autorizacao permanente do usuario (26/11/2026): commit e `git push origin main` podem ser
+feitos a qualquer dia e horario, sem pedir de novo, depois de validar a mudanca.
 
-Fluxo obrigatorio:
+Fluxo:
 
-1. Fazer commit local com mensagem clara e descritiva
-2. Informar ao usuario que o commit esta pronto
-3. **Aguardar** o usuario permitir o push (ou executar o push manualmente)
-4. So entao, com autorizacao explicita, rodar `git push origin main`
+1. Rodar `python -m unittest discover -s tests -v` (e a regressao basica, quando a mudanca
+   tocar o interpretador) e confirmar que passou
+2. Conferir `git rev-parse --show-toplevel`, o remoto e a branch
+3. Fazer commit com mensagem clara e descritiva
+4. Rodar `git push origin main` e informar o commit enviado
 
-Se o usuario pedir apenas para "fazer commit" ou "aplicar a correcao", isso **não** autoriza push.
+Nao fazer push de mudanca com teste falhando nem de alteracoes alheias a tarefa.
 
 ## Regra 2: Commit
 
-- Fazer commit somente quando o usuario pedir explicitamente
+- Fazer commit ao concluir e validar a mudanca, sem esperar novo pedido
 - Mensagem de commit concisa, no padrao do repositorio
 - Stage apenas os arquivos relevantes para a mudanca
 - Nunca commitar segredos/chaves
