@@ -163,6 +163,10 @@ class Call:
         self.args = args
 
 
+class _Expansion(list):
+    """Comandos gerados por um comando de pre-processador (DEFAULT): entram um a um no corpo."""
+
+
 # ---------- Parser ----------
 
 class Parser:
@@ -262,7 +266,7 @@ class Parser:
         stmts = []
         self.skip_newlines()
         while not (self.is_function_start() or self.at(TokenType.EOF)):
-            stmts.append(self.parse_statement())
+            self._add_statement(stmts)
             self.skip_terminator()
         return stmts
 
@@ -270,9 +274,18 @@ class Parser:
         stmts = []
         self.skip_newlines()
         while not self.at(*stop_types):
-            stmts.append(self.parse_statement())
+            self._add_statement(stmts)
             self.skip_terminator()
         return stmts
+
+    def _add_statement(self, stmts):
+        # DEFAULT com varias variaveis expande para varios comandos no mesmo nivel.
+        # As listas de VarDecl ("Local a, b") continuam como um item so.
+        stmt = self.parse_statement()
+        if isinstance(stmt, _Expansion):
+            stmts.extend(stmt)
+        else:
+            stmts.append(stmt)
 
     # --- statements ---
     def parse_statement(self):
@@ -302,8 +315,40 @@ class Parser:
             return ExitStmt()
         if t == TokenType.IDENTIFIER and self.current().value in ("?", "??"):
             return self.parse_print()
+        if self.is_default_command():
+            return self.parse_default()
 
         return self.parse_assign_or_call()
+
+    def is_default_command(self):
+        # "Default x := valor" (comando do protheus.ch/common.ch). Uma variavel chamada
+        # Default continua valendo: "Default := 1" nao e o comando.
+        return (self.at(TokenType.IDENTIFIER)
+                and self.current().value.upper() == "DEFAULT"
+                and self.peek(1).type == TokenType.IDENTIFIER
+                and self.peek(2).type == TokenType.ASSIGN)
+
+    def parse_default(self):
+        # #xcommand DEFAULT <v> := <x> [, <vN> := <xN>]
+        #   => <v> := If(<v> == nil, <x>, <v>) [; ...]
+        # Expande para "If v == NIL / v := x / EndIf": so avalia <x> quando falta o valor.
+        keyword = self.advance()
+        stmts = _Expansion()
+        while True:
+            name_tok = self.expect(TokenType.IDENTIFIER)
+            self.expect(TokenType.ASSIGN)
+            value = self.parse_expr()
+            target = self.located(Identifier(name_tok.value), name_tok.line)
+            cond = self.located(
+                BinOp(self.located(Identifier(name_tok.value), name_tok.line), "==",
+                      self.located(Literal(None), name_tok.line)),
+                name_tok.line,
+            )
+            assign = self.located(Assign(target, ":=", value), name_tok.line)
+            stmts.append(self.located(If([(cond, [assign])], None), keyword.line))
+            if not self.at(TokenType.COMMA):
+                return stmts
+            self.advance()
 
     def parse_vardecl(self):
         keyword = self.advance()

@@ -178,3 +178,11 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
 - A mensagem usa vermelho somente quando `stderr` e um terminal interativo e `NO_COLOR` nao esta definido, seguindo o comportamento do AdvPLab. Saidas capturadas ou redirecionadas permanecem texto puro.
 - `run_file()` preserva a excecao original para testes e consumidores Python; somente a fronteira da CLI converte a falha em diagnostico e codigo de saida 1.
 - Testes cobrem runtime propagado pela API, processo sem traceback e formatacao ANSI vermelha.
+
+## 2026-11-26 — Comando Default no parser
+
+- **Contexto:** o agente do DGB Knowledge Hub gerou `Default nValor := 0` e o LivrePL recusou (`Esperado fim de linha`). No Protheus, `Default` é um `#xcommand` do `protheus.ch`/`common.ch`; o LivrePL ignora `#include` e não tem motor de `#xcommand` (fora do escopo v1).
+- **Decisão:** reconhecer `Default` no parser, sem depender do `#include`, como já acontece com o resto da linguagem. Cada par `v := x` vira um nó `If` comum (`v == NIL` → `v := x`), com a linha do comando, entregue ao corpo por uma expansão (`_Expansion`) que não muda o formato das listas de `VarDecl`. O comando só é reconhecido em `Default <identificador> :=`; `Default := 1` continua uma atribuição à variável.
+- **Por que nós existentes:** interpretador e validação semântica do AdvPLab passam a tratar o comando sem código novo. Como no Protheus, é um comando executável: no AdvPLab, que exige declarações antes dos comandos, `Default` fica depois dos `Local`.
+- **Validação:** `tests/test_default_command.py` (parâmetro ausente, presente e zero; várias variáveis; avaliação preguiçosa do valor; maiúsculas; variável chamada `Default`; linha no nó) e a suíte completa.
+
