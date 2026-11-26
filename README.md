@@ -401,15 +401,19 @@ Um interpretador tree-walking que executa scripts `.prw` de AdvPL diretamente no
 ### Funcionalidades da linguagem
 
 - **Tipos**: Character, Numeric, Logical, Date, Array, NIL, Block (code block), Object. Datas possuem tipo proprio, data vazia, comparacoes e calculos por dias.
-- **Controle de fluxo**: IF/ELSEIF/ELSE, FOR..TO..STEP/NEXT, DO WHILE/ENDDO, WHILE/ENDDO, DO CASE/OTHERWISE, BEGIN SEQUENCE/RECOVER (recupera tanto `UserException`/`Throw` quanto erros internos do interpretador)
+- **Controle de fluxo**: IF/ELSEIF/ELSE, FOR..TO..STEP/NEXT, DO WHILE/ENDDO, WHILE/ENDDO, DO CASE/OTHERWISE, BEGIN SEQUENCE/RECOVER (recupera tanto `UserException`/`Throw` quanto erros internos do interpretador), `BREAK` como comando, e `TRY`/`CATCH [oErro]`/`FINALLY`/`ENDTRY` (ou `END TRY`) do TLPP
 - **Escopo**: LOCAL, PRIVATE (dinamico pela pilha), PUBLIC, STATIC (persistente entre chamadas)
 - **Parametros por referencia**: `@variavel` em chamadas de funcoes e metodos do proprio `.prw` permite que o parametro altere a variavel de quem chamou. Sem `@`, escalares sao passados por valor. Entre as nativas, `FreeObj(@objeto)` aceita referencia para limpar a variavel.
 - **Default**: `Default nValor := 0, cTexto := ""` atribui o valor só quando a variável está `NIL`, como o comando do `protheus.ch` (o `#include` continua opcional).
 - **Argumentos omitidos**: chamadas como `Funcao(1,,3)` e `oModel:AddFields('ID', /*cOwner*/, oStruct)` preservam a posicao vazia como `NIL`; comentarios entre virgulas nao viram argumentos.
 - **OOP**: CLASS/DATA/METHOD, heranca simples (FROM), SELF, ::attr, obj:Metodo()
-- **Code blocks**: `{|x,y| x+y}` com closure de leitura + Eval()
+- **Code blocks**: `{|x,y| x+y}` com Eval(); varias expressoes separadas por virgula (`{|| a := 1, b := 2, a + b}`) devolvem a ultima, e atribuicoes dentro do bloco alteram as variaveis de quem o criou (`Processa({|| lOk := Enviar()})`). Os parametros do bloco ficam so no bloco.
+- **Atribuicao em expressao**: `If (nX := Calcula()) > 0` atribui e usa o valor.
+- **Anotacoes TLPP**: `@Get("/rota/:id")`, `@Post(endpoint="/rota", description="...")` e demais anotacoes antes de uma funcao sao guardadas na AST (`FunctionDecl.annotations`) com argumentos literais; o interpretador nao publica rotas (o AdvPLab usa as anotacoes para testar APIs).
+- **JsonObject**: classe nativa com `o["chave"]`, `FromJson`, `ToJson`, `GetNames`, `HasProperty`, `DelName`, `GetJsonText` e `GetJsonValue`; `ValType` devolve `J`.
+- **Nomes de metodo**: palavras reservadas valem como nome depois de `:`/`::` (`oDlg:End()`).
 - **Excecoes**: `UserException(cMsg)` cria um objeto `ERROR` com `:Description` e lanca; `Throw(valor)` lanca qualquer valor/objeto (inclusive classes de excecao do proprio usuario)
-- **69 funcoes nativas**: texto, arrays, datas, conversoes, erros, saida de terminal e arquivos locais. Lista completa e limites em [biblioteca-padrao.md](docs/biblioteca-padrao.md).
+- **73 funcoes nativas**: texto, arrays, datas, conversoes, erros, saida de terminal e arquivos locais. Lista completa e limites em [biblioteca-padrao.md](docs/biblioteca-padrao.md).
 - **Datas e relogio**: `Date()` retorna a data do sistema com `ValType() == "D"`; `Time()` retorna `HH:MM:SS`. `CToD`/`DToC` usam `DD/MM/AAAA` por padrao; `SToD`/`DToS` usam `AAAAMMDD`.
 - **Busca em texto**: operador `$`, alem de `At` e `RAt`.
 - **Saida**: `?` (com quebra de linha) e `??` (nao quebra linha, concatena na mesma linha)
@@ -430,6 +434,7 @@ Um interpretador tree-walking que executa scripts `.prw` de AdvPL diretamente no
 ├── parser.py          # Etapa 2: parser recursivo -> AST
 ├── interpreter.py     # Etapa 3+4: tree-walking executor
 ├── standard_library.py # funcoes nativas
+├── json_object.py     # classe nativa JsonObject
 ├── exemplos/
 │   ├── ola.prw        # FOR, IF, PRIVATE, nativas basicas
 │   ├── todas-etapas.prw  # DO CASE, code blocks, CLASS/METHOD

@@ -35,10 +35,13 @@ arquivo.prw
 ## Funcionalidades implementadas
 
 - Tipos: caracter, numérico, lógico, array, NIL, code block
-- Controle de fluxo: IF/ELSEIF/ELSE, FOR..TO..STEP/NEXT, DO WHILE/ENDDO, WHILE/ENDDO, DO CASE, BEGIN SEQUENCE/RECOVER
+- Controle de fluxo: IF/ELSEIF/ELSE, FOR..TO..STEP/NEXT, DO WHILE/ENDDO, WHILE/ENDDO, DO CASE, BEGIN SEQUENCE/RECOVER, `BREAK` como comando, TRY/CATCH/FINALLY/ENDTRY (TLPP, `TryStmt`)
 - Escopo: LOCAL, PRIVATE (dinâmico), PUBLIC, STATIC (persistente)
 - OOP: CLASS/DATA/METHOD, herança simples (FROM), SELF, `::attr`, `obj:Metodo()`
-- Code blocks `{|x| expr}` com closure de leitura + `Eval()`
+- Code blocks `{|x| expr}` e `{|| e1, e2}` (`ExprList`) com `Eval()`; o frame do bloco usa `_BlockLocals`: parametros proprios e demais locais lidos e gravados no frame de origem
+- Atribuicao como expressao (`AssignExpr`), usada em condicoes e blocos
+- Anotacoes TLPP antes de funcoes (`Annotation` em `FunctionDecl.annotations`), argumentos literais posicionais ou nomeados
+- Objetos nativos (`NativeObject.native_call`) e `JsonObject` (`json_object.py`), com indexacao por texto e `ValType` `J`; palavras reservadas aceitas como nome de metodo/atributo
 - Exceções: `UserException(cMsg)` e `Throw(valor)` capturadas por `RECOVER USING x`
 - Exceções internas do interpretador convertidas em objeto `ERROR` com `:Description`
 - `User Function` como prefixo opcional de `FUNCTION`
@@ -48,7 +51,7 @@ arquivo.prw
 - Operador `%` de modulo, com precedencia de multiplicacao/divisao; argumentos opcionais da entrada via `--args-json`.
 - `--arg` passa cada parametro como texto, sem exigir aspas JSON internas do shell; `Val()` rejeita valores nao textuais com `AdvPLRuntimeError`.
 - `naming.py` centraliza os perfis de nomes: `modern` conserva o identificador completo; `legacy10` usa dez caracteres significativos e `U_` mais oito para funcoes de usuario, detectando colisoes de declaracoes.
-- 69 funcoes nativas, inventariadas em `docs/biblioteca-padrao.md`. `standard_library.py` centraliza os utilitarios independentes de Protheus; `advpl_date.py` implementa datas tipadas, inclusive vazias. O TestLab herda esses utilitarios e sobrescreve o relogio e os arquivos para manter os fixtures deterministas.
+- 73 funcoes nativas, inventariadas em `docs/biblioteca-padrao.md`. `standard_library.py` centraliza os utilitarios independentes de Protheus; `advpl_date.py` implementa datas tipadas, inclusive vazias. O TestLab herda esses utilitarios e sobrescreve o relogio e os arquivos para manter os fixtures deterministas.
 
 ## Convenções de código
 

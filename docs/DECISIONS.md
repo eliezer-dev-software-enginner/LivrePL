@@ -186,3 +186,14 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
 - **Por que nós existentes:** interpretador e validação semântica do AdvPLab passam a tratar o comando sem código novo. Como no Protheus, é um comando executável: no AdvPLab, que exige declarações antes dos comandos, `Default` fica depois dos `Local`.
 - **Validação:** `tests/test_default_command.py` (parâmetro ausente, presente e zero; várias variáveis; avaliação preguiçosa do valor; maiúsculas; variável chamada `Default`; linha no nó) e a suíte completa.
 
+
+## 2026-11-26 — Suporte de linguagem para APIs TLPP (GAP013)
+
+- **Contexto:** o Eliezer pediu que o AdvPLab teste codigo de API; o projeto GAP013 usa `@Post(...)`, `Try/Catch`, `JsonObject`, `{|| lOk := F()}`, `Break` sem parenteses, `oDlg:End()` e `Encode64`. Tudo isso e linguagem ou classe nativa do AppServer, portanto pertence ao LivrePL; `oRest` e `FWRest` ficam no AdvPLab.
+- **Decisoes:**
+  - Anotacoes `@Nome(args)` no topo sao guardadas na funcao seguinte; so literais sao aceitos e anotacao sem funcao e erro de sintaxe. `@` dentro de argumentos continua sendo passagem por referencia.
+  - `TRY` so e comando quando sozinho na linha (variavel chamada `Try` continua valendo). `CATCH` sem variavel e permitido; `FINALLY` roda tambem em `Return` e quando o erro sobe por falta de `CATCH`. Erros internos viram objeto `ERROR` com `:Description`, como no `RECOVER`.
+  - Code blocks deixam de ser closure so de leitura: atribuicoes alteram as variaveis do frame onde o bloco foi criado (como no AdvPL); parametros do bloco ficam isolados. Muda o comportamento anterior documentado ("closure de leitura").
+  - Atribuicao vale como expressao quando o lado esquerdo e variavel, indice ou membro; blocos aceitam varias expressoes separadas por virgula.
+  - `JsonObject` segue o TDN: `FromJson` devolve NIL em sucesso e texto em erro, array na raiz nao e aceito, chaves diferenciam maiusculas. Datas em `ToJson` sao erro explicito.
+- **Validacao:** `tests/test_tlpp_api_support.py` (24 casos), suite completa (130) e regressao basica com saida identica a anterior.

@@ -1,3 +1,5 @@
+import base64
+import binascii
 import errno
 import os
 import re
@@ -401,6 +403,28 @@ def build_utilities(runtime):
             runtime.invoke_block(args[1], [values[index], index + 1])
         return values
 
+    def b_pcount(args):
+        count("PCount", args, 0)
+        frame = runtime.call_stack[-1] if runtime.call_stack else None
+        return getattr(frame, "arg_count", 0)
+
+    def b_encode64(args):
+        count("Encode64", args, 1)
+        value = text("Encode64", args[0])
+        try:
+            raw = value.encode("latin-1")
+        except UnicodeEncodeError:
+            raw = value.encode("utf-8")
+        return base64.b64encode(raw).decode("ascii")
+
+    def b_decode64(args):
+        count("Decode64", args, 1)
+        try:
+            raw = base64.b64decode(text("Decode64", args[0]), validate=True)
+        except (ValueError, binascii.Error):
+            return ""
+        return raw.decode("latin-1")
+
     def b_ferror(args):
         count("FError", args, 0)
         return runtime._file_error
@@ -410,7 +434,13 @@ def build_utilities(runtime):
         hours, minutes, seconds = map(int, runtime.builtins["TIME"]([]).split(":"))
         return hours * 3600 + minutes * 60 + seconds
 
+    if __package__:
+        from .json_object import build_json_builtins
+    else:
+        from json_object import build_json_builtins
+
     return {
+        **build_json_builtins(),
         "DATE": b_date, "TIME": b_time, "CTOD": b_ctod, "DTOC": b_dtoc,
         "STRTRAN": b_strtran, "CHR": b_chr, "AT": b_at, "LEFT": b_left,
         "TYPE": b_type, "ACLONE": b_aclone, "ASCAN": b_ascan,
@@ -430,4 +460,5 @@ def build_utilities(runtime):
         "ARRAY": b_array, "AFILL": b_afill, "ACOPY": b_acopy,
         "ADEL": b_adel, "AINS": b_ains, "ATAIL": b_atail, "AEVAL": b_aeval,
         "FERROR": b_ferror, "SECONDS": b_seconds,
+        "PCOUNT": b_pcount, "ENCODE64": b_encode64, "DECODE64": b_decode64,
     }

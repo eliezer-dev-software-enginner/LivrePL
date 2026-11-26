@@ -25,11 +25,21 @@ class Program:
         self.methods = methods or []
 
 class FunctionDecl:
-    def __init__(self, name, params, body, kind="FUNCTION"):
+    def __init__(self, name, params, body, kind="FUNCTION", annotations=None):
         self.name = name
         self.params = params
         self.body = body
         self.kind = kind
+        self.annotations = annotations or []
+
+class Annotation:
+    """Anotacao TLPP antes de uma funcao, como @Post("/rota") ou
+    @Get(endpoint="/rota", description="..."). Os argumentos sao literais."""
+    def __init__(self, name, positional, named, line=None):
+        self.name = name
+        self.positional = positional
+        self.named = named
+        self.line = line
 
 class VarDecl:
     def __init__(self, kind, name, expr):
@@ -92,6 +102,25 @@ class SequenceStmt:
         self.body = body
         self.recover_var = recover_var  # nome em RECOVER USING x, ou None
         self.recover_body = recover_body
+
+class TryStmt:
+    def __init__(self, body, catch_var, catch_body, finally_body):
+        self.body = body
+        self.catch_var = catch_var        # nome em CATCH oErro, ou None
+        self.catch_body = catch_body      # None quando nao ha CATCH
+        self.finally_body = finally_body  # None quando nao ha FINALLY
+
+class AssignExpr:
+    """Atribuicao usada como expressao: If (n := Calc()) > 0, {|| lOk := F()}."""
+    def __init__(self, target, op, expr):
+        self.target = target
+        self.op = op
+        self.expr = expr
+
+class ExprList:
+    """Corpo de code block com varias expressoes separadas por virgula."""
+    def __init__(self, exprs):
+        self.exprs = exprs
 
 class BlockLiteral:
     def __init__(self, params, body):
@@ -223,6 +252,21 @@ class Parser:
         functions, classes, methods = [], [], []
         self.skip_newlines()
         while not self.at(TokenType.EOF):
+            if self.is_annotation_start():
+                annotations = []
+                while self.is_annotation_start():
+                    annotations.append(self.parse_annotation())
+                    self.skip_newlines()
+                if not self.at(TokenType.FUNCTION, TokenType.STATIC, TokenType.USER):
+                    raise ParseError(
+                        f"Anotacao @{annotations[-1].name} deve preceder uma funcao "
+                        f"(linha {annotations[-1].line})"
+                    )
+                function = self.parse_function()
+                function.annotations = annotations
+                functions.append(function)
+                self.skip_newlines()
+                continue
             if self.at(TokenType.CLASS):
                 classes.append(self.parse_class())
             elif self.at(TokenType.METHOD):
@@ -241,7 +285,41 @@ class Parser:
             return True
         if self.at(TokenType.CLASS, TokenType.METHOD):
             return True
-        return False
+        return self.is_annotation_start()
+
+    def is_annotation_start(self):
+        # @Nome( no inicio de um comando so pode ser anotacao TLPP: a passagem
+        # por referencia (@var) aparece apenas dentro de argumentos.
+        return (self.at(TokenType.AT)
+                and self.peek(1).type == TokenType.IDENTIFIER
+                and self.peek(2).type == TokenType.LPAREN)
+
+    def parse_annotation(self):
+        line = self.expect(TokenType.AT).line
+        name = self.expect(TokenType.IDENTIFIER).value
+        self.expect(TokenType.LPAREN)
+        positional, named = [], {}
+        while not self.at(TokenType.RPAREN):
+            if self.at(TokenType.IDENTIFIER) and self.peek(1).type == TokenType.EQ:
+                key = self.advance().value
+                self.advance()
+                named[key.lower()] = self.parse_annotation_value(name)
+            else:
+                positional.append(self.parse_annotation_value(name))
+            if not self.at(TokenType.COMMA):
+                break
+            self.advance()
+        self.expect(TokenType.RPAREN)
+        return Annotation(name, positional, named, line)
+
+    def parse_annotation_value(self, name):
+        token = self.current()
+        if token.type in (TokenType.STRING, TokenType.NUMBER, TokenType.LOGICAL):
+            self.advance()
+            return token.value
+        raise ParseError(
+            f"Argumento da anotacao @{name} deve ser literal (linha {token.line})"
+        )
 
     def parse_function(self):
         kind = "FUNCTION"
@@ -317,8 +395,66 @@ class Parser:
             return self.parse_print()
         if self.is_default_command():
             return self.parse_default()
+        if self.is_word("TRY") and self.peek(1).type in (TokenType.NEWLINE, TokenType.EOF):
+            return self.parse_try()
+        if self.is_word("BREAK") and self.peek(1).type in (TokenType.NEWLINE, TokenType.EOF):
+            # Comando BREAK (sem parenteses) dentro de BEGIN SEQUENCE = Break().
+            token = self.advance()
+            return ExprStmt(self.located(Call(token.value, []), token.line))
 
         return self.parse_assign_or_call()
+
+    def is_word(self, word, offset=0):
+        token = self.peek(offset)
+        return token.type == TokenType.IDENTIFIER and token.value.upper() == word
+
+    def at_try_clause(self):
+        if self.is_word("CATCH") and self.peek(1).type in (
+                TokenType.IDENTIFIER, TokenType.NEWLINE, TokenType.EOF):
+            return True
+        if (self.is_word("FINALLY") or self.is_word("ENDTRY")) and self.peek(1).type in (
+                TokenType.NEWLINE, TokenType.EOF):
+            return True
+        return self.at(TokenType.END) and self.is_word("TRY", 1)
+
+    def parse_try_block(self):
+        stmts = []
+        self.skip_newlines()
+        while not self.at_try_clause():
+            if self.at(TokenType.EOF) or self.is_function_start():
+                raise ParseError(
+                    f"TRY sem ENDTRY (linha {self.current().line})"
+                )
+            self._add_statement(stmts)
+            self.skip_terminator()
+        return stmts
+
+    def parse_try(self):
+        # TRY ... CATCH [oErro] ... [FINALLY ...] ENDTRY (TLPP)
+        line = self.advance().line
+        self.skip_terminator()
+        body = self.parse_try_block()
+        catch_var, catch_body, finally_body = None, None, None
+        if self.is_word("CATCH"):
+            self.advance()
+            if self.at(TokenType.IDENTIFIER):
+                catch_var = self.advance().value
+            self.skip_terminator()
+            catch_body = self.parse_try_block()
+        if self.is_word("FINALLY"):
+            self.advance()
+            self.skip_terminator()
+            finally_body = self.parse_try_block()
+        if catch_body is None and finally_body is None:
+            raise ParseError(f"TRY sem CATCH ou FINALLY (linha {line})")
+        if self.at(TokenType.END):
+            self.advance()
+            self.advance()
+        elif self.is_word("ENDTRY"):
+            self.advance()
+        else:
+            raise ParseError(f"Esperado ENDTRY (linha {self.current().line})")
+        return self.located(TryStmt(body, catch_var, catch_body, finally_body), line)
 
     def is_default_command(self):
         # "Default x := valor" (comando do protheus.ch/common.ch). Uma variavel chamada
@@ -550,7 +686,13 @@ class Parser:
 
     # --- expressões (precedência) ---
     def parse_expr(self):
-        return self.parse_or()
+        expr = self.parse_or()
+        if (self.at(TokenType.ASSIGN, TokenType.PLUS_ASSIGN, TokenType.MINUS_ASSIGN)
+                and isinstance(expr, (Identifier, Index, MemberAccess))):
+            token = self.advance()
+            value = self.parse_expr()
+            return self.located(AssignExpr(expr, token.value, value), token.line)
+        return expr
 
     def parse_or(self):
         left = self.parse_and()
@@ -639,11 +781,24 @@ class Parser:
                 expr = self.located(Index(expr, idx), expr.line)
             elif self.at(TokenType.COLON):
                 self.advance()
-                name = self.expect(TokenType.IDENTIFIER).value
+                name = self.expect_member_name()
                 expr = self.located(MemberAccess(expr, name), expr.line)
             else:
                 break
         return expr
+
+    def expect_member_name(self):
+        # Depois de ":" ou "::" o nome e de metodo/atributo, mesmo quando e uma
+        # palavra reservada: oDlg:End(), oModel:Activate(), ::Data.
+        token = self.current()
+        if token.type != TokenType.IDENTIFIER and not (
+                isinstance(token.value, str) and token.value.isidentifier()):
+            raise ParseError(
+                f"Esperado nome de metodo ou atributo, encontrado {token.type} "
+                f"na linha {token.line}"
+            )
+        self.advance()
+        return token.value
 
     def parse_call_args(self):
         args = []
@@ -678,7 +833,7 @@ class Parser:
             return self.located(Identifier(tok.value), tok.line)
         if tok.type == TokenType.DCOLON:
             self.advance()
-            name = self.expect(TokenType.IDENTIFIER).value
+            name = self.expect_member_name()
             return self.located(MemberAccess(self.located(Identifier("SELF"), tok.line), name), tok.line)
         if tok.type == TokenType.LPAREN:
             self.advance()
@@ -711,7 +866,13 @@ class Parser:
                 self.advance()
                 params.append(self.expect(TokenType.IDENTIFIER).value)
         self.expect(TokenType.PIPE)
-        body = self.parse_expr()  # escopo v1: bloco de expressão única
+        body = self.parse_expr()
+        if self.at(TokenType.COMMA):
+            exprs = [body]
+            while self.at(TokenType.COMMA):
+                self.advance()
+                exprs.append(self.parse_expr())
+            body = ExprList(exprs)
         self.expect(TokenType.RBRACE)
         return BlockLiteral(params, body)
 

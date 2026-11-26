@@ -1,14 +1,14 @@
 # Biblioteca padrao do LivrePL
 
-Atualizacao: 05/10/2026. O interpretador registra 69 funcoes sem depender de TestLab, AppServer ou banco.
+Atualizacao: 05/10/2026. O interpretador registra 73 funcoes (26/11/2026: JsonObject, PCount, Encode64 e Decode64) sem depender de TestLab, AppServer ou banco.
 
 | Grupo | Funcoes |
 |---|---|
-| Texto e conversao | Len, Str, CValToChar, AllTrim, Upper, Lower, SubStr, Val, Space, PadR, PadL, StrTran, Chr, At, Left, EncodeUTF8, Transform, Right, Replicate, RAt, LTrim, RTrim, Trim, Asc, StrZero, PadC |
+| Texto e conversao | Encode64, Decode64, Len, Str, CValToChar, AllTrim, Upper, Lower, SubStr, Val, Space, PadR, PadL, StrTran, Chr, At, Left, EncodeUTF8, Transform, Right, Replicate, RAt, LTrim, RTrim, Trim, Asc, StrZero, PadC |
 | Arrays | AAdd, ASize, ALen, AClone, AScan, Array, AFill, ACopy, ADel, AIns, ATail, AEval |
 | Datas e relogio | Date, Time, CToD, DToC, SToD, DToS, Day, Month, Year, Seconds |
 | Numeros e condicoes | IIf, Round, Int, Abs, Max, Min, Empty |
-| Tipos, blocos e erros | ValType, Type, Eval, UserException, Throw, ErrorBlock, Break, FreeObj |
+| Tipos, blocos e erros | ValType, Type, Eval, UserException, Throw, ErrorBlock, Break, FreeObj, PCount, JsonObject |
 | Terminal e arquivos | ConOut, Alert, FCreate, FWrite, FClose, FError |
 
 ## Migracao do TestLab
@@ -30,6 +30,9 @@ As 23 novas funcoes sao SToD, DToS, Day, Month, Year, Right, Replicate, RAt, LTr
 - ErrorBlock armazena/restaura o handler e o invoca em erros de avaliacao com objeto ERROR e Description. Break pode transferir o controle para RECOVER. Retry e semantica completa de erros do AppServer permanecem fora da cobertura.
 - Chr/Asc usam os codigos CP1252 de 0 a 255. Strings internas sao Unicode; EncodeUTF8 preserva o texto logico e nao modela buffers de bytes ou pagina de codigo do AppServer.
 - Transform cobre numero com casas decimais/separadores, @E, @! e datas. Nao implementa todo o catalogo de pictures. PadC aceita preenchimento opcional; PadL/PadR mantem o comportamento anterior.
+- JsonObject segue a classe nativa do AppServer: `JsonObject():New()`, leitura/gravacao por `o["chave"]` (chave ausente devolve NIL; chaves diferenciam maiusculas), `FromJson` (NIL em sucesso, texto do erro em falha; array na raiz e recusado), `ToJson` compacto, `GetNames`, `HasProperty`, `DelName`, `GetJsonObject`, `GetJsonText` e `GetJsonValue(cChave, @xValor, @cTipo)`. `ValType` devolve `J`. Datas nao sao serializadas implicitamente: `ToJson` falha pedindo conversao com `DToS`.
+- PCount devolve quantos argumentos a funcao ou metodo corrente recebeu.
+- Encode64/Decode64 usam base64 sobre os bytes Latin-1 do texto (UTF-8 quando o texto tiver caracteres fora do Latin-1); Decode64 de texto invalido devolve vazio.
 - Alert e ConOut escrevem no terminal; Alert nao abre dialogo nem oferece selecao de botoes.
 - FCreate/FWrite/FClose usam arquivos locais e bytes CP1252; FWrite aceita quantidade opcional. FCreate retorna -1 em falha, FWrite retorna zero e FClose retorna falso. FError informa o codigo do sistema operacional. Atributos especiais, compartilhamento exclusivo, caminhos do SmartClient e demais parametros de plataforma ainda nao sao reproduzidos.
 

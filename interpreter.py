@@ -4,12 +4,15 @@
 # A etapa 4 adiciona: objetos (CLASS/METHOD com herança FROM), code blocks
 # ({|x,y| ...} com Eval()), DO CASE e BEGIN SEQUENCE/RECOVER.
 
+from collections.abc import MutableMapping
+
 if __package__:
     from .parser import (
         parse_source, Program, FunctionDecl, VarDecl, Assign, If, ForLoop,
         WhileLoop, Return, PrintStmt, LoopStmt, ExitStmt, ExprStmt, BinOp,
         UnaryOp, Literal, Identifier, ReferenceArg, ArrayLiteral, Index, Call,
         CaseStmt, SequenceStmt, BlockLiteral, MemberAccess, MethodCall,
+        TryStmt, AssignExpr, ExprList,
     )
     from .naming import NamePolicy
     from .advpl_date import AdvPLDate
@@ -20,6 +23,7 @@ else:
         WhileLoop, Return, PrintStmt, LoopStmt, ExitStmt, ExprStmt, BinOp,
         UnaryOp, Literal, Identifier, ReferenceArg, ArrayLiteral, Index, Call,
         CaseStmt, SequenceStmt, BlockLiteral, MemberAccess, MethodCall,
+        TryStmt, AssignExpr, ExprList,
     )
     from naming import NamePolicy
     from advpl_date import AdvPLDate
@@ -49,6 +53,8 @@ def advpl_type(value):
         return "data"
     if isinstance(value, list):
         return "array"
+    if getattr(value, "advpl_valtype", None) == "J":
+        return "json"
     return "objeto"
 
 
@@ -83,6 +89,7 @@ class Frame:
         self.locals = {}    # LOCAL: só visível neste frame
         self.privates = {}  # PRIVATE: visível neste frame e nos frames filhos
         self.self_obj = self_obj  # objeto 'SELF', quando frame de um METHOD
+        self.arg_count = 0        # argumentos recebidos (PCount)
 
 
 # ---------- Runtime de objetos e code blocks (etapa 4) ----------
@@ -91,6 +98,53 @@ class AdvPLObject:
     def __init__(self, class_name):
         self.class_name = class_name
         self.attrs = {}
+
+
+class NativeObject(AdvPLObject):
+    """Objeto nativo do runtime (implementado em Python). Os metodos sao
+    despachados para native_call em vez de METHOD declarado em fonte."""
+    def native_call(self, interpreter, method_name, args):
+        raise AdvPLRuntimeError(
+            f"Método '{method_name}' não encontrado na classe '{self.class_name}'"
+        )
+
+
+class _BlockLocals(MutableMapping):
+    """Locais de um code block: os parametros ficam no proprio bloco e as
+    demais variaveis sao as do frame onde o bloco foi criado (leitura e escrita),
+    como no AdvPL: {|| lOk := F()} altera o lOk de quem criou o bloco."""
+    def __init__(self, own, outer):
+        self.own = own
+        self.outer = outer
+
+    def __getitem__(self, key):
+        if key in self.own:
+            return self.own[key]
+        return self.outer[key]
+
+    def __setitem__(self, key, value):
+        if key in self.own or key not in self.outer:
+            self.own[key] = value
+        else:
+            self.outer[key] = value
+
+    def __delitem__(self, key):
+        if key in self.own:
+            del self.own[key]
+        else:
+            del self.outer[key]
+
+    def __contains__(self, key):
+        return key in self.own or key in self.outer
+
+    def __iter__(self):
+        yield from self.own
+        for key in self.outer:
+            if key not in self.own:
+                yield key
+
+    def __len__(self):
+        return len(set(self.own) | set(self.outer))
 
 
 class AdvPLBlock:
@@ -281,6 +335,7 @@ class Interpreter:
                 or self.functions.get(key) or self.user_functions.get(key))
         if decl is not None:
             frame = Frame(self.name_policy.key(decl.name), source_path=getattr(decl, "source_path", None))
+            frame.arg_count = len(args)
             for i, param in enumerate(decl.params):
                 frame.locals[self.name_policy.key(param)] = args[i] if i < len(args) else None
             self.call_stack.append(frame)
@@ -328,12 +383,15 @@ class Interpreter:
         return obj
 
     def call_method(self, obj, method_name, args):
+        if isinstance(obj, NativeObject):
+            return obj.native_call(self, method_name, args)
         upper_method = self.name_policy.key(method_name)
         for cname in self.class_chain(self.name_policy.key(obj.class_name)):
             key = (cname, upper_method)
             if key in self.methods:
                 decl = self.methods[key]
                 frame = Frame(f"{cname}.{upper_method}", self_obj=obj, source_path=getattr(decl, "source_path", None))
+                frame.arg_count = len(args)
                 for i, param in enumerate(decl.params):
                     frame.locals[self.name_policy.key(param)] = args[i] if i < len(args) else None
                 self.call_stack.append(frame)
@@ -352,9 +410,11 @@ class Interpreter:
     # --- code blocks (etapa 4) ---
     def invoke_block(self, block, args):
         frame = Frame("(block)", source_path=block.captured_frame.source_path)
-        frame.locals = dict(block.captured_frame.locals)  # closure de leitura
-        for i, param in enumerate(block.params):
-            frame.locals[self.name_policy.key(param)] = args[i] if i < len(args) else None
+        own = {
+            self.name_policy.key(param): args[i] if i < len(args) else None
+            for i, param in enumerate(block.params)
+        }
+        frame.locals = _BlockLocals(own, block.captured_frame.locals)
         self.call_stack.append(frame)
         try:
             return self.eval(block.body_expr)
@@ -377,17 +437,10 @@ class Interpreter:
             self.declare(stmt.kind, stmt.name, value)
 
         elif isinstance(stmt, Assign):
-            value = self.eval(stmt.expr)
-            try:
-                if stmt.op == "+=":
-                    value = self.apply_binop("+", self.eval(stmt.target), value)
-                elif stmt.op == "-=":
-                    value = self.apply_binop("-", self.eval(stmt.target), value)
-            except AdvPLRuntimeError as error:
-                if error.line is None:
-                    error.line = getattr(stmt.target, "line", None)
-                raise
-            self.assign_target(stmt.target, value)
+            self.perform_assign(stmt)
+
+        elif isinstance(stmt, TryStmt):
+            self.exec_try(stmt)
 
         elif isinstance(stmt, If):
             for cond, body in stmt.branches:
@@ -468,6 +521,47 @@ class Interpreter:
         else:
             raise AdvPLRuntimeError(f"Comando não suportado: {type(stmt).__name__}")
 
+    def perform_assign(self, stmt):
+        value = self.eval(stmt.expr)
+        try:
+            if stmt.op == "+=":
+                value = self.apply_binop("+", self.eval(stmt.target), value)
+            elif stmt.op == "-=":
+                value = self.apply_binop("-", self.eval(stmt.target), value)
+        except AdvPLRuntimeError as error:
+            if error.line is None:
+                error.line = getattr(stmt.target, "line", None)
+            raise
+        self.assign_target(stmt.target, value)
+        return value
+
+    @staticmethod
+    def error_object(error):
+        err_obj = AdvPLObject("ERROR")
+        err_obj.attrs["DESCRIPTION"] = str(error)
+        return err_obj
+
+    def exec_try(self, stmt):
+        try:
+            try:
+                self.exec_block(stmt.body)
+            except ThrownException as e:
+                if stmt.catch_body is None:
+                    raise
+                if stmt.catch_var:
+                    self.assign_existing(stmt.catch_var, e.value)
+                self.exec_block(stmt.catch_body)
+            except (AdvPLRuntimeError, ZeroDivisionError, TypeError,
+                    ValueError, IndexError) as e:
+                if stmt.catch_body is None:
+                    raise
+                if stmt.catch_var:
+                    self.assign_existing(stmt.catch_var, self.error_object(e))
+                self.exec_block(stmt.catch_body)
+        finally:
+            if stmt.finally_body is not None:
+                self.exec_block(stmt.finally_body)
+
     def assign_or_declare_loopvar(self, name, value):
         # a variável do FOR normalmente já foi declarada com LOCAL antes;
         # se não foi, cria como PRIVATE implicitamente (mesma regra de sempre)
@@ -480,6 +574,9 @@ class Interpreter:
             container = self.eval(target.target)
             idx = self.eval(target.index_expr)
             try:
+                if isinstance(container, NativeObject) and hasattr(container, "set_item"):
+                    container.set_item(idx, value)
+                    return
                 container[self.array_index(container, idx)] = value
             except AdvPLRuntimeError as error:
                 if error.line is None:
@@ -541,7 +638,18 @@ class Interpreter:
         if isinstance(node, Index):
             container = self.eval(node.target)
             idx = self.eval(node.index_expr)
+            if isinstance(container, NativeObject) and hasattr(container, "get_item"):
+                return container.get_item(idx)
             return container[self.array_index(container, idx)]
+
+        if isinstance(node, AssignExpr):
+            return self.perform_assign(node)
+
+        if isinstance(node, ExprList):
+            result = None
+            for expr in node.exprs:
+                result = self.eval(expr)
+            return result
 
         if isinstance(node, Call):
             args = [self.eval_argument(a) for a in node.args]
@@ -779,6 +887,8 @@ class Interpreter:
                 return "D"
             if isinstance(v, AdvPLBlock):
                 return "B"
+            if getattr(v, "advpl_valtype", None):
+                return v.advpl_valtype
             if isinstance(v, AdvPLObject):
                 return "O"
             if v is None:
@@ -900,6 +1010,8 @@ def to_display(value):
         return str(int(value))
     if isinstance(value, list):
         return "{" + ", ".join(to_display(v) for v in value) + "}"
+    if hasattr(value, "display"):
+        return value.display()
     if isinstance(value, AdvPLObject):
         return f"<Objeto {value.class_name}>"
     return str(value)
