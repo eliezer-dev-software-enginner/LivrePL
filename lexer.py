@@ -307,6 +307,10 @@ class Lexer:
                 self.add_token(TokenType.STAR, "*")
             return
 
+        if ch == "^":  # potencia, sinonimo de ** no AdvPL
+            self.add_token(TokenType.POWER, "^")
+            return
+
         if ch == "/":
             self.add_token(TokenType.SLASH, "/")
             return

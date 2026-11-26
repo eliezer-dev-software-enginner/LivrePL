@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import binascii
 import errno
 import os
@@ -417,6 +418,19 @@ def build_utilities(runtime):
             raw = value.encode("utf-8")
         return base64.b64encode(raw).decode("ascii")
 
+    def b_sha256(args):
+        # TDN: nRetType 1 = RAW_DIGEST (32 bytes); 2 ou outro valor (padrao) = hexadecimal.
+        if not 1 <= len(args) <= 2:
+            raise AdvPLRuntimeError("SHA256 espera o conteudo e, opcionalmente, o tipo de retorno")
+        value = text("SHA256", args[0])
+        try:
+            raw = value.encode("latin-1")
+        except UnicodeEncodeError:
+            raw = value.encode("utf-8")
+        digest = hashlib.sha256(raw)
+        kind = args[1] if len(args) == 2 and args[1] is not None else 2
+        return digest.digest().decode("latin-1") if kind == 1 else digest.hexdigest()
+
     def b_decode64(args):
         count("Decode64", args, 1)
         try:
@@ -460,5 +474,5 @@ def build_utilities(runtime):
         "ARRAY": b_array, "AFILL": b_afill, "ACOPY": b_acopy,
         "ADEL": b_adel, "AINS": b_ains, "ATAIL": b_atail, "AEVAL": b_aeval,
         "FERROR": b_ferror, "SECONDS": b_seconds,
-        "PCOUNT": b_pcount, "ENCODE64": b_encode64, "DECODE64": b_decode64,
+        "PCOUNT": b_pcount, "ENCODE64": b_encode64, "DECODE64": b_decode64, "SHA256": b_sha256,
     }

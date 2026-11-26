@@ -197,3 +197,9 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
   - Atribuicao vale como expressao quando o lado esquerdo e variavel, indice ou membro; blocos aceitam varias expressoes separadas por virgula.
   - `JsonObject` segue o TDN: `FromJson` devolve NIL em sucesso e texto em erro, array na raiz nao e aceito, chaves diferenciam maiusculas. Datas em `ToJson` sao erro explicito.
 - **Validacao:** `tests/test_tlpp_api_support.py` (24 casos), suite completa (130) e regressao basica com saida identica a anterior.
+
+## 2026-11-26 — Potencia com `^` e `SHA256` (validacao integral do GAP013)
+
+- **Contexto:** `UGAP013P.tlpp` usa `10 ^ nDigitos` e `SHA256(cTexto, 2)`.
+- **Decisoes:** `^` e sinonimo de `**` (mesmo token, precedencia e associatividade a direita); `SHA256` segue o TDN (2 ou omitido = hexadecimal, 1 = bruto), conferido com o exemplo do proprio TDN.
+- **Validacao:** suite completa (132).

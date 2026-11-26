@@ -130,6 +130,20 @@ class ExpressionAndBlockTests(unittest.TestCase):
             "Local c := Encode64('usuario:senha')\nReturn {c, Decode64(c)}"
         ))
 
+    def test_caret_is_power(self):
+        self.assertEqual([1000, 512, True], run_main(
+            "Local n := 3\nReturn {10 ^ n, 2 ^ 3 ^ 2, 2 ** 3 == 2 ^ 3}"
+        ))
+
+    def test_sha256_hex_and_raw(self):
+        # Exemplo do TDN: sha256sum de "0123456789abcdefghijklmnopqrstuvxz".
+        result = run_main(
+            "Local c := '0123456789abcdefghijklmnopqrstuvxz'\n"
+            "Return {SHA256(c), SHA256(c, 2), Len(SHA256(c, 1))}"
+        )
+        expected = "f56673ef5ce7798129ed88486ac6f6d864c60b46540b4adf3199d7fdb70fb9aa"
+        self.assertEqual([expected, expected, 32], result)
+
 
 class JsonObjectTests(unittest.TestCase):
     def test_build_and_serialize(self):
