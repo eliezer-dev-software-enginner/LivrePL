@@ -209,3 +209,14 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
 - **Contexto:** a FAT010 usa `DisarmTransaction()` + `Break` dentro de `Begin Transaction` e `StrTokArr` para ler as opcoes `X3_CBOX`.
 - **Decisoes:** `BEGIN TRANSACTION ... END TRANSACTION` vira o no `TransactionStmt` (o comando do Protheus abre um `BEGIN SEQUENCE`): `Break` segue para depois do bloco; o interpretador chama `begin_transaction`, `end_transaction` e, quando um erro atravessa o bloco, `abort_transaction`, vazios aqui e sobrescritos por quem simula tabelas (AdvPLab). `StrTokArr` segue o TDN, conferido com a imagem do exemplo: cada caractere do token separa e tokens vazios sao descartados.
 - **Validacao:** suite completa (135).
+
+## 2026-12-02 — Sintaxe de fontes Protheus reais (importador NFCom, IRRF, Reclamacao)
+
+- **Contexto:** os fontes do importador NFCom e do IRRF da Hughes nao passavam nem na validacao de sintaxe: `Static` no topo do arquivo, `#DEFINE ST_OK 1 // comentario` (o comentario entrava na substituicao e engolia o resto da linha), `TryException ... CatchException Using oErro ... EndException` e `aResCarga[nStatus]++`. Um `#define` com `"\spool\"` derrubava o pre-processador (`re.PatternError`), e os erros apontavam linhas erradas porque as diretivas eram removidas.
+- **Decisoes:**
+  - `Static` antes da primeira funcao e de arquivo, como no Clipper: visivel em todas as funcoes, metodos e blocos do fonte, e so dele; inicializado uma vez, ao criar o interpretador. Depois de uma funcao, continua sendo STATIC daquela funcao.
+  - `TryException` segue o `TRYEXCEPTION.CH` da TOTVS (conferido no pacote de fontes 12.1.2410): o .ch monta um `BEGIN SEQUENCE` com `ErrorBlock` que desvia para o `RECOVER` e entrega o objeto de erro. Reaproveita o `TryStmt`, sem implementar `#xcommand`. Sem `CatchException`, o erro e descartado, como no .ch.
+  - `++`/`--` so como comando (o caso real); como expressao continua erro de sintaxe, para nao aceitar algo que o interpretador nao avaliaria certo.
+  - Diretivas viram linha vazia em vez de sumir. O AdvPLab, que compensava inserindo linhas, foi ajustado no mesmo dia.
+- **Validacao:** suite completa (149); `UHGCOMFG.PRW` e `UHGJOB01.PRW` validam sem alteracao no AdvPLab.
+

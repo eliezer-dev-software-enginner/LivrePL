@@ -402,7 +402,9 @@ Um interpretador tree-walking que executa scripts `.prw` de AdvPL diretamente no
 
 - **Tipos**: Character, Numeric, Logical, Date, Array, NIL, Block (code block), Object. Datas possuem tipo proprio, data vazia, comparacoes e calculos por dias.
 - **Controle de fluxo**: IF/ELSEIF/ELSE, FOR..TO..STEP/NEXT, DO WHILE/ENDDO, WHILE/ENDDO, DO CASE/OTHERWISE, BEGIN SEQUENCE/RECOVER (recupera tanto `UserException`/`Throw` quanto erros internos do interpretador), `BREAK` como comando, e `TRY`/`CATCH [oErro]`/`FINALLY`/`ENDTRY` (ou `END TRY`) do TLPP
-- **Escopo**: LOCAL, PRIVATE (dinamico pela pilha), PUBLIC, STATIC (persistente entre chamadas)
+- **TryException** (do `TRYEXCEPTION.CH`): `TryException` ... `CatchException Using oErro` ... `EndException`, tambem nas formas `Try Exception`, `Catch Exception`, `End Exception`, `End Try`/`EndTry` e `EndException NoDelStackError`; o `#include` continua opcional
+- **Escopo**: LOCAL, PRIVATE (dinamico pela pilha), PUBLIC, STATIC (persistente entre chamadas). `Static` antes da primeira funcao vale para todas as funcoes do fonte (e so dele)
+- **Incremento**: `n++`, `++n`, `n--` e `aTotais[nI]++` como comando; dentro de expressao (`x := n++`) ainda nao
 - **Parametros por referencia**: `@variavel` em chamadas de funcoes e metodos do proprio `.prw` permite que o parametro altere a variavel de quem chamou. Sem `@`, escalares sao passados por valor. Entre as nativas, `FreeObj(@objeto)` aceita referencia para limpar a variavel.
 - **Default**: `Default nValor := 0, cTexto := ""` atribui o valor só quando a variável está `NIL`, como o comando do `protheus.ch` (o `#include` continua opcional).
 - **Argumentos omitidos**: chamadas como `Funcao(1,,3)` e `oModel:AddFields('ID', /*cOwner*/, oStruct)` preservam a posicao vazia como `NIL`; comentarios entre virgulas nao viram argumentos.
@@ -419,7 +421,7 @@ Um interpretador tree-walking que executa scripts `.prw` de AdvPL diretamente no
 - **Saida**: `?` (com quebra de linha) e `??` (nao quebra linha, concatena na mesma linha)
 - **Modulo**: `%` calcula o resto da divisao, com a mesma precedencia de `*` e `/`.
 - **Constante global `CRLF`**: `Chr(13)+Chr(10)` pre-definida como PUBLIC, disponivel em qualquer script (padrao do PROTHEUS.CH)
-- **Preprocessador basico**: `#define`, `#include` (no-op)
+- **Preprocessador basico**: `#define` (o comentario `//` ou `/* */` no fim nao entra no valor), `#include` (no-op); as linhas das diretivas sao preservadas, e os erros apontam a linha do fonte original
 - **Continuacao de linha**: `;` aceita comentario `//` antes da quebra de linha.
 
 ### Estrutura do codigo

@@ -191,6 +191,13 @@ class Interpreter:
         self.globals = {}     # PUBLIC
         self.globals["CRLF"] = "\r\n"  # constante padrão do PROTHEUS.CH
         self.statics = {}     # nome_funcao -> {nome_var: valor}
+        # STATIC de arquivo: fonte -> {nome_var: valor}. Um Program de um fonte so
+        # (sem o carregador) traz uma lista; o carregador traz um dict por fonte.
+        declared = getattr(program, "file_statics", None) or {}
+        if isinstance(declared, list):
+            declared = {self.entry_source: declared}
+        self._file_static_decls = declared
+        self.file_statics = {}
         self.call_stack = []  # lista de Frame
         self.date_format = "%d/%m/%Y"
         self._error_block = None
@@ -198,6 +205,25 @@ class Interpreter:
         self._open_files = set()
         self._file_error = 0
         self.builtins = self._build_builtins()
+        self._init_file_statics()
+
+    def _init_file_statics(self):
+        # O inicializador roda uma vez, antes da primeira funcao, num frame do proprio fonte.
+        for source, decls in self._file_static_decls.items():
+            bucket = self.file_statics.setdefault(source, {})
+            if not decls:
+                continue
+            self.call_stack.append(Frame("(static)", source_path=source))
+            try:
+                for decl in decls:
+                    value = self.eval(decl.expr) if decl.expr is not None else None
+                    bucket[self.name_policy.key(decl.name)] = value
+            finally:
+                self.call_stack.pop()
+
+    def _file_static_bucket(self, frame):
+        source = frame.source_path if frame.source_path is not None else self.entry_source
+        return self.file_statics.get(source)
 
     # --- ponto de entrada ---
     def run(self, entry="MAIN", args=None):
@@ -248,10 +274,10 @@ class Interpreter:
             value = frame.locals[upper]
             return value.get() if isinstance(value, VariableReference) else value
 
-        bucket = self.statics.get(frame.func_name)
-        if bucket and upper in bucket:
-            value = bucket[upper]
-            return value.get() if isinstance(value, VariableReference) else value
+        for bucket in (self.statics.get(frame.func_name), self._file_static_bucket(frame)):
+            if bucket and upper in bucket:
+                value = bucket[upper]
+                return value.get() if isinstance(value, VariableReference) else value
 
         # PRIVATE: escopo dinâmico -- procura do frame atual até a base da pilha
         for f in reversed(self.call_stack):
@@ -277,14 +303,14 @@ class Interpreter:
                 frame.locals[upper] = value
             return
 
-        bucket = self.statics.get(frame.func_name)
-        if bucket and upper in bucket:
-            current = bucket[upper]
-            if isinstance(current, VariableReference):
-                current.set(value)
-            else:
-                bucket[upper] = value
-            return
+        for bucket in (self.statics.get(frame.func_name), self._file_static_bucket(frame)):
+            if bucket and upper in bucket:
+                current = bucket[upper]
+                if isinstance(current, VariableReference):
+                    current.set(value)
+                else:
+                    bucket[upper] = value
+                return
 
         for f in reversed(self.call_stack):
             if upper in f.privates:
@@ -314,8 +340,11 @@ class Interpreter:
             mapping = frame.locals
         else:
             bucket = self.statics.get(frame.func_name)
+            file_bucket = self._file_static_bucket(frame)
             if bucket is not None and upper in bucket:
                 mapping = bucket
+            elif file_bucket is not None and upper in file_bucket:
+                mapping = file_bucket
             else:
                 mapping = next((f.privates for f in reversed(self.call_stack)
                                 if upper in f.privates), None)
