@@ -220,3 +220,9 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
   - Diretivas viram linha vazia em vez de sumir. O AdvPLab, que compensava inserindo linhas, foi ajustado no mesmo dia.
 - **Validacao:** suite completa (149); `UHGCOMFG.PRW` e `UHGJOB01.PRW` validam sem alteracao no AdvPLab.
 
+## 2026-12-02 — ASort, IsDigit, IsAlpha, DecodeUTF8 e nativas com argumento @
+
+- **Contexto:** o job do importador NFCom (Hughes) usa `ASort`, `IsDigit` e `DecodeUTF8`; o AdvPLab precisava de um `XmlParser` que grava o erro em `@cErro`, e o interpretador so deixava `FreeObj` receber `@`.
+- **Decisoes:** as quatro funcoes sao da linguagem e ficam em `standard_library.py`. A excecao de `FreeObj` virou uma marca na funcao (`accepts_references = True`), para um ambiente que estende o LivrePL declarar nativas que gravam em argumentos sem mexer no interpretador.
+- **Validacao:** suite completa (156).
+

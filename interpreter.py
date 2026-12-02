@@ -389,7 +389,11 @@ class Interpreter:
             return result
 
         if upper in self.builtins:
-            if upper != "FREEOBJ" and any(isinstance(arg, VariableReference) for arg in args):
+            # Uma nativa que grava em argumento @ (FreeObj, ou XmlParser no AdvPLab) se marca
+            # com accepts_references = True e recebe o VariableReference.
+            builtin = self.builtins[upper]
+            if (not getattr(builtin, "accepts_references", False)
+                    and any(isinstance(arg, VariableReference) for arg in args)):
                 raise AdvPLRuntimeError(
                     f"Passagem por referência não suportada pela função nativa '{name}'"
                 )

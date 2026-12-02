@@ -415,7 +415,7 @@ Um interpretador tree-walking que executa scripts `.prw` de AdvPL diretamente no
 - **JsonObject**: classe nativa com `o["chave"]`, `FromJson`, `ToJson`, `GetNames`, `HasProperty`, `DelName`, `GetJsonText` e `GetJsonValue`; `ValType` devolve `J`.
 - **Nomes de metodo**: palavras reservadas valem como nome depois de `:`/`::` (`oDlg:End()`).
 - **Excecoes**: `UserException(cMsg)` cria um objeto `ERROR` com `:Description` e lanca; `Throw(valor)` lanca qualquer valor/objeto (inclusive classes de excecao do proprio usuario)
-- **73 funcoes nativas**: texto, arrays, datas, conversoes, erros, saida de terminal e arquivos locais. Lista completa e limites em [biblioteca-padrao.md](docs/biblioteca-padrao.md).
+- **77 funcoes nativas**: texto, arrays, datas, conversoes, erros, saida de terminal e arquivos locais. Lista completa e limites em [biblioteca-padrao.md](docs/biblioteca-padrao.md).
 - **Datas e relogio**: `Date()` retorna a data do sistema com `ValType() == "D"`; `Time()` retorna `HH:MM:SS`. `CToD`/`DToC` usam `DD/MM/AAAA` por padrao; `SToD`/`DToS` usam `AAAAMMDD`.
 - **Busca em texto**: operador `$`, alem de `At` e `RAt`.
 - **Saida**: `?` (com quebra de linha) e `??` (nao quebra linha, concatena na mesma linha)

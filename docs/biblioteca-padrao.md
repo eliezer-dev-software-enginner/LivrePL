@@ -4,8 +4,8 @@ Atualizacao: 05/10/2026. O interpretador registra 75 funcoes (26/11/2026: JsonOb
 
 | Grupo | Funcoes |
 |---|---|
-| Texto e conversao | Encode64, Decode64, SHA256, StrTokArr, Len, Str, CValToChar, AllTrim, Upper, Lower, SubStr, Val, Space, PadR, PadL, StrTran, Chr, At, Left, EncodeUTF8, Transform, Right, Replicate, RAt, LTrim, RTrim, Trim, Asc, StrZero, PadC |
-| Arrays | AAdd, ASize, ALen, AClone, AScan, Array, AFill, ACopy, ADel, AIns, ATail, AEval |
+| Texto e conversao | Encode64, Decode64, SHA256, StrTokArr, Len, Str, CValToChar, AllTrim, Upper, Lower, SubStr, Val, Space, PadR, PadL, StrTran, Chr, At, Left, EncodeUTF8, DecodeUTF8, IsDigit, IsAlpha, Transform, Right, Replicate, RAt, LTrim, RTrim, Trim, Asc, StrZero, PadC |
+| Arrays | AAdd, ASize, ALen, AClone, AScan, ASort, Array, AFill, ACopy, ADel, AIns, ATail, AEval |
 | Datas e relogio | Date, Time, CToD, DToC, SToD, DToS, Day, Month, Year, Seconds |
 | Numeros e condicoes | IIf, Round, Int, Abs, Max, Min, Empty |
 | Tipos, blocos e erros | ValType, Type, Eval, UserException, Throw, ErrorBlock, Break, FreeObj, PCount, JsonObject |
@@ -31,6 +31,8 @@ As 23 novas funcoes sao SToD, DToS, Day, Month, Year, Right, Replicate, RAt, LTr
 - Chr/Asc usam os codigos CP1252 de 0 a 255. Strings internas sao Unicode; EncodeUTF8 preserva o texto logico e nao modela buffers de bytes ou pagina de codigo do AppServer.
 - Transform cobre numero com casas decimais/separadores, @E, @! e datas. Nao implementa todo o catalogo de pictures. PadC aceita preenchimento opcional; PadL/PadR mantem o comportamento anterior.
 - JsonObject segue a classe nativa do AppServer: `JsonObject():New()`, leitura/gravacao por `o["chave"]` (chave ausente devolve NIL; chaves diferenciam maiusculas), `FromJson` (NIL em sucesso, texto do erro em falha; array na raiz e recusado), `ToJson` compacto, `GetNames`, `HasProperty`, `DelName`, `GetJsonObject`, `GetJsonText` e `GetJsonValue(cChave, @xValor, @cTipo)`. `ValType` devolve `J`. Datas nao sao serializadas implicitamente: `ToJson` falha pedindo conversao com `DToS`.
+- ASort(aArray, [nInicio], [nQtd], [bOrdem]) ordena no lugar e devolve o array. Sem bloco, exige elementos do mesmo tipo (numeros, textos, datas, logicos); o bloco recebe dois elementos e devolve .T. quando o primeiro vem antes. IsDigit/IsAlpha olham so o primeiro caractere (texto vazio da .F.). DecodeUTF8 devolve o mesmo texto, como EncodeUTF8: os textos ja sao Unicode.
+- Uma nativa so recebe argumento `@` quando a funcao Python tem `accepts_references = True` (FreeObj aqui; XmlParser no AdvPLab); nas demais, `@` e erro claro.
 - PCount devolve quantos argumentos a funcao ou metodo corrente recebeu.
 - StrTokArr segue o TDN: cada caractere do segundo argumento e um separador e tokens vazios sao descartados ("A,,B" -> {"A", "B"}).
 - SHA256 segue o TDN: sem segundo argumento ou com 2, devolve o hash hexadecimal minusculo (64 caracteres); com 1, os 32 bytes brutos. O texto e lido como Latin-1 (UTF-8 se tiver caracteres fora dele).

@@ -1,3 +1,4 @@
+import functools
 import base64
 import hashlib
 import binascii
@@ -151,6 +152,34 @@ def build_utilities(runtime):
                 return index + 1
         return 0
 
+    def b_asort(args):
+        # ASort(aArray, [nInicio], [nQtd], [bOrdem]): ordena no lugar e devolve o array.
+        # bOrdem recebe dois elementos e devolve .T. quando o primeiro vem antes.
+        count("ASort", args, 1, 4)
+        values = array("ASort", args[0])
+        start, end = array_range("ASort", values, args, 1)
+        order = args[3] if len(args) > 3 else None
+        if order is not None and not isinstance(order, AdvPLBlock):
+            raise AdvPLRuntimeError("ASort espera bloco de ordenacao ou NIL")
+
+        def compare(left, right):
+            if order is not None:
+                if truthy(runtime.invoke_block(order, [left, right])):
+                    return -1
+                return 1 if truthy(runtime.invoke_block(order, [right, left])) else 0
+            if type(left) is not type(right) and not (
+                    isinstance(left, (int, float)) and isinstance(right, (int, float))):
+                raise AdvPLRuntimeError("ASort sem bloco exige elementos do mesmo tipo")
+            return (left > right) - (left < right)
+
+        values[start:end] = sorted(values[start:end], key=functools.cmp_to_key(compare))
+        return values
+
+    def first_char(name, args):
+        count(name, args, 1)
+        value = text(name, args[0])
+        return value[:1]
+
     def b_errorblock(args):
         count("ErrorBlock", args, 0, 1)
         previous = runtime._error_block
@@ -178,6 +207,8 @@ def build_utilities(runtime):
         if isinstance(args[0], VariableReference):
             args[0].set(None)
         return None
+
+    b_freeobj.accepts_references = True
 
     def b_transform(args):
         count("Transform", args, 2)
@@ -470,7 +501,12 @@ def build_utilities(runtime):
         "STRTRAN": b_strtran, "CHR": b_chr, "AT": b_at, "LEFT": b_left,
         "TYPE": b_type, "ACLONE": b_aclone, "ASCAN": b_ascan,
         "ERRORBLOCK": b_errorblock, "BREAK": b_break,
-        "ENCODEUTF8": b_encode_utf8, "FREEOBJ": b_freeobj, "TRANSFORM": b_transform,
+        "ENCODEUTF8": b_encode_utf8,
+        # Os textos ja sao Unicode aqui: DecodeUTF8 devolve o mesmo texto, como EncodeUTF8.
+        "DECODEUTF8": lambda args: b_encode_utf8(args),
+        "ASORT": b_asort,
+        "ISDIGIT": lambda args: first_char("IsDigit", args).isdigit(),
+        "ISALPHA": lambda args: first_char("IsAlpha", args).isalpha(), "FREEOBJ": b_freeobj, "TRANSFORM": b_transform,
         "CONOUT": b_conout, "ALERT": b_alert,
         "FCREATE": b_fcreate, "FWRITE": b_fwrite, "FCLOSE": b_fclose,
         "STOD": b_stod, "DTOS": b_dtos,
