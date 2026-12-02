@@ -33,7 +33,8 @@ As 23 novas funcoes sao SToD, DToS, Day, Month, Year, Right, Replicate, RAt, LTr
 - JsonObject segue a classe nativa do AppServer: `JsonObject():New()`, leitura/gravacao por `o["chave"]` (chave ausente devolve NIL; chaves diferenciam maiusculas), `FromJson` (NIL em sucesso, texto do erro em falha; array na raiz e recusado), `ToJson` compacto, `GetNames`, `HasProperty`, `DelName`, `GetJsonObject`, `GetJsonText` e `GetJsonValue(cChave, @xValor, @cTipo)`. `ValType` devolve `J`. Datas nao sao serializadas implicitamente: `ToJson` falha pedindo conversao com `DToS`.
 - ASort(aArray, [nInicio], [nQtd], [bOrdem]) ordena no lugar e devolve o array. Sem bloco, exige elementos do mesmo tipo (numeros, textos, datas, logicos); o bloco recebe dois elementos e devolve .T. quando o primeiro vem antes. IsDigit/IsAlpha olham so o primeiro caractere (texto vazio da .F.). DecodeUTF8 devolve o mesmo texto, como EncodeUTF8: os textos ja sao Unicode.
 - Uma nativa so recebe argumento `@` quando a funcao Python tem `accepts_references = True` (FreeObj aqui; XmlParser no AdvPLab); nas demais, `@` e erro claro.
-- PCount devolve quantos argumentos a funcao ou metodo corrente recebeu.
+- PCount devolve quantos argumentos a funcao ou metodo corrente recebeu; dentro de um bloco, quantos o `Eval` passou ao bloco (`{|u| IIf(PCount() > 0, cVar := u, cVar)}`, o `bSetGet` de controles de tela).
+- IIf avalia so o ramo escolhido (curto-circuito), como no AdvPL.
 - StrTokArr segue o TDN: cada caractere do segundo argumento e um separador e tokens vazios sao descartados ("A,,B" -> {"A", "B"}).
 - SHA256 segue o TDN: sem segundo argumento ou com 2, devolve o hash hexadecimal minusculo (64 caracteres); com 1, os 32 bytes brutos. O texto e lido como Latin-1 (UTF-8 se tiver caracteres fora dele).
 - Encode64/Decode64 usam base64 sobre os bytes Latin-1 do texto (UTF-8 quando o texto tiver caracteres fora do Latin-1); Decode64 de texto invalido devolve vazio.

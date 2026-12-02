@@ -39,6 +39,14 @@ class CharTests(unittest.TestCase):
         self.assertEqual("ação", run_main("Return DecodeUTF8('ação')"))
 
 
+class IIfTests(unittest.TestCase):
+    def test_only_the_chosen_branch_is_evaluated(self):
+        self.assertEqual(["texto", "novo"], run_main(
+            "Local cTxt := 'texto', b := {|u| IIf(PCount() > 0, cTxt := u, cTxt)}, a := {}\n"
+            "AAdd(a, Eval(b))\nEval(b, 'novo')\nAAdd(a, cTxt)\n"
+            "IIf(.T., Nil, 1 / 0)\nReturn a"))
+
+
 class ReferenceBuiltinTests(unittest.TestCase):
     def test_only_marked_builtins_accept_references(self):
         self.assertIsNone(run_main("Local o := JsonObject():New()\nFreeObj(@o)\nReturn o"))

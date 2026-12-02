@@ -459,6 +459,7 @@ class Interpreter:
             for i, param in enumerate(block.params)
         }
         frame.locals = _BlockLocals(own, block.captured_frame.locals)
+        frame.arg_count = len(args)  # PCount() no bloco conta os argumentos do Eval
         self.call_stack.append(frame)
         try:
             return self.eval(block.body_expr)
@@ -707,6 +708,11 @@ class Interpreter:
             return result
 
         if isinstance(node, Call):
+            if node.name.upper() == "IIF" and len(node.args) == 3:
+                # IIf avalia so o ramo escolhido, como no AdvPL: em
+                # {|u| IIf(PCount() > 0, cVar := u, cVar)} a atribuicao so roda com argumento.
+                chosen = node.args[1] if truthy(self.eval(node.args[0])) else node.args[2]
+                return self.eval(chosen)
             args = [self.eval_argument(a) for a in node.args]
             return self.call_function(node.name, args)
 

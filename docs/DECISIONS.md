@@ -226,3 +226,9 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
 - **Decisoes:** as quatro funcoes sao da linguagem e ficam em `standard_library.py`. A excecao de `FreeObj` virou uma marca na funcao (`accepts_references = True`), para um ambiente que estende o LivrePL declarar nativas que gravam em argumentos sem mexer no interpretador.
 - **Validacao:** suite completa (156).
 
+## 2026-12-02 — IIf em curto-circuito e PCount dentro de blocos
+
+- **Contexto:** a tela NFCOMA01 (Hughes) usa o `bSetGet` classico `{|u| IIf(PCount() > 0, cTxtLog := u, cTxtLog)}`. O `IIf` era uma nativa comum (avaliava os dois ramos e a atribuicao apagava o texto) e `PCount()` no bloco sempre dava 0.
+- **Decisoes:** `IIf(c, a, b)` com tres argumentos e avaliado pelo interpretador, so no ramo escolhido; a nativa continua para chamadas indiretas. O frame do bloco guarda quantos argumentos o `Eval` passou.
+- **Validacao:** suite completa (157) e regressao basica.
+
