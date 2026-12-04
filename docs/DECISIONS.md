@@ -232,3 +232,8 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
 - **Decisoes:** `IIf(c, a, b)` com tres argumentos e avaliado pelo interpretador, so no ramo escolhido; a nativa continua para chamadas indiretas. O frame do bloco guarda quantos argumentos o `Eval` passou.
 - **Validacao:** suite completa (157) e regressao basica.
 
+## 2026-12-04 — Push na branch `dev`
+
+- **Decisao do usuario:** em todos os projetos, o trabalho vai para a branch `dev`; so ele integra na `main`. O push na `dev` do LivrePL continua liberado a qualquer dia e horario.
+- **Mudanca:** `AI_RULES.md` (Regra 1) troca `git push origin main` por `git push origin dev` e proibe push, merge e rebase na `main`.
+
