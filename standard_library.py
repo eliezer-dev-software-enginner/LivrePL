@@ -6,6 +6,7 @@ import errno
 import os
 import re
 from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 
 if __package__:
     from .advpl_date import AdvPLDate
@@ -340,6 +341,12 @@ def build_utilities(runtime):
                 return ord(value[0])
             raise AdvPLRuntimeError("Asc exige caractere representavel em CP1252") from exc
 
+    def fixed(value, decimals):
+        """Numero com casas fixas, arredondado como o AdvPL (metade para longe do zero)."""
+        quantum = Decimal(1).scaleb(-decimals)
+        result = f"{Decimal(str(value)).quantize(quantum, rounding=ROUND_HALF_UP):f}"
+        return result[1:] if result.startswith("-") and not Decimal(result) else result
+
     def b_strzero(args):
         count("StrZero", args, 2, 3)
         if not is_number(args[0]):
@@ -348,8 +355,40 @@ def build_utilities(runtime):
         decimals = integer("StrZero", args[2]) if len(args) > 2 else 0
         if size < 0 or decimals < 0:
             raise AdvPLRuntimeError("StrZero exige tamanho e decimais nao negativos")
-        result = f"{args[0]:.{decimals}f}"
+        result = fixed(args[0], decimals)
         return "*" * size if len(result) > size else result.zfill(size)
+
+    def b_str(args):
+        """Str(nNumero, [nTamanho], [nDecimais]), alinhado a direita como no AdvPL.
+        Sem tamanho: parte inteira em 10 posicoes, mais as casas que o numero tiver
+        (Str(10) = "        10", Str(10.5) = "        10.5"; resultado de conta com
+        dizima, como 1/3, sai com 2 casas). Com tamanho: decimais
+        informados (padrao 0), arredondados; se nao couber, asteriscos."""
+        count("Str", args, 1, 3)
+        if not is_number(args[0]) or isinstance(args[0], bool):
+            raise AdvPLRuntimeError("Str espera numero")
+        value = args[0]
+        size = args[1] if len(args) > 1 else None
+        decimals = args[2] if len(args) > 2 else None
+        if size is None:
+            if decimals is not None:
+                decimals = integer("Str", decimals)
+                if decimals < 0:
+                    raise AdvPLRuntimeError("Str exige decimais nao negativos")
+                whole, _, fraction = fixed(value, decimals).partition(".")
+            else:
+                whole, _, fraction = f"{Decimal(str(value)):f}".partition(".")
+                fraction = fraction.rstrip("0") if float(value).is_integer() else fraction
+                if len(fraction) > 8:
+                    # resultado de conta (1/3): 2 casas, o SET DECIMALS padrao do AdvPL
+                    whole, _, fraction = fixed(value, 2).partition(".")
+            return whole.rjust(10) + ("." + fraction if fraction else "")
+        size = integer("Str", size)
+        decimals = 0 if decimals is None else integer("Str", decimals)
+        if size < 0 or decimals < 0:
+            raise AdvPLRuntimeError("Str exige tamanho e decimais nao negativos")
+        result = fixed(value, decimals)
+        return "*" * size if len(result) > size else result.rjust(size)
 
     def b_padc(args):
         count("PadC", args, 2, 3)
@@ -517,7 +556,7 @@ def build_utilities(runtime):
         "LTRIM": lambda args: trim("LTrim", "left", args),
         "RTRIM": lambda args: trim("RTrim", "right", args),
         "TRIM": lambda args: trim("Trim", "right", args),
-        "ASC": b_asc, "STRZERO": b_strzero, "PADC": b_padc,
+        "ASC": b_asc, "STR": b_str, "STRZERO": b_strzero, "PADC": b_padc,
         "ARRAY": b_array, "AFILL": b_afill, "ACOPY": b_acopy,
         "ADEL": b_adel, "AINS": b_ains, "ATAIL": b_atail, "AEVAL": b_aeval,
         "FERROR": b_ferror, "SECONDS": b_seconds,

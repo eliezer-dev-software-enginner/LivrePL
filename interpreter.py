@@ -877,12 +877,6 @@ class Interpreter:
                 )
             return args[0].lower()
 
-        def b_str(args):
-            v = args[0]
-            if isinstance(v, float) and v.is_integer():
-                return str(int(v))
-            return str(v)
-
         def b_cvaltochar(args):
             v = args[0]
             if isinstance(v, AdvPLDate):
@@ -1021,7 +1015,6 @@ class Interpreter:
             "ALLTRIM": b_alltrim,
             "UPPER": b_upper,
             "LOWER": b_lower,
-            "STR": b_str,
             "CVALTOCHAR": b_cvaltochar,
             "VAL": b_val,
             "SPACE": b_space,

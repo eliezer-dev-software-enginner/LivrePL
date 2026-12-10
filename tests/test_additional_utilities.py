@@ -36,6 +36,21 @@ class AdditionalUtilityTests(unittest.TestCase):
         self.assertEqual('-0042', evaluate('StrZero(-42, 5)'))
         self.assertEqual('***', evaluate('StrZero(1234, 3)'))
 
+    def test_str_width_decimals_rounding_and_overflow(self):
+        cases = {
+            "Str(7898, 12, 2)": "     7898.00", "Str(10)": "        10", "Str(0)": "         0",
+            "Str(10.5)": "        10.5", "Str(-5)": "        -5", "Str(3.7, 5)": "    4",
+            "Str(2.675, 6, 2)": "  2.68", "Str(2.5, 1)": "3", "Str(-2.5, 3)": " -3",
+            "Str(1234, 3)": "***", "Str(-0.004, 6, 2)": "  0.00", "Str(10,,2)": "        10.00",
+            "Str(1/3)": "         0.33", "AllTrim(Str(1.5, 4, 1))": "1.5",
+        }
+        for expression, expected in cases.items():
+            with self.subTest(expression=expression):
+                self.assertEqual(expected, evaluate(expression))
+        with self.assertRaises(AdvPLRuntimeError):
+            evaluate("Str('10')")
+        self.assertEqual("002.68", evaluate("StrZero(2.675, 6, 2)"))  # metade arredonda para cima
+
     def test_chr_asc_roundtrip_cp1252_codes(self):
         self.assertEqual([65, 128, 231], evaluate('{Asc(Chr(65)), Asc(Chr(128)), Asc(Chr(231))}'))
 

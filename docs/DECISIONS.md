@@ -237,3 +237,9 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
 - **Decisao do usuario:** em todos os projetos, o trabalho vai para a branch `dev`; so ele integra na `main`. O push na `dev` do LivrePL continua liberado a qualquer dia e horario.
 - **Mudanca:** `AI_RULES.md` (Regra 1) troca `git push origin main` por `git push origin dev` e proibe push, merge e rebase na `main`.
 
+## 2026-12-10 — Str com tamanho, decimais e alinhamento do AdvPL
+
+- **Contexto:** num exercicio do AdvPLab, `Str(7898, 12, 2)` devolveu `7898`: a nativa ignorava tamanho e decimais e nunca alinhava a direita. Fontes que montam texto com `Str` sem `AllTrim` saiam diferentes do Protheus.
+- **Decisoes:** `Str` foi para `standard_library.py` com o comportamento do AdvPL: sem tamanho, parte inteira em 10 posicoes mais as casas do numero; com tamanho, `nDec` casas (padrao 0), arredondamento da metade para longe do zero (`Decimal`, `ROUND_HALF_UP`) e asteriscos quando nao cabe. Sem tamanho, um numero com mais de 8 casas (dizima de conta) sai com 2 casas, o `SET DECIMALS` padrao, porque o interpretador nao guarda quantas casas o literal tinha. `StrZero` passou a usar o mesmo arredondamento (antes `2.675` virava `2.67` pelo arredondamento binario do Python). `-0.00` sai sem sinal.
+- **Efeito:** `"Total: " + Str(n)` agora tem os espacos do Protheus; quem quer o numero sem espacos usa `AllTrim(Str(n))`, como no AdvPL.
+- **Validacao:** `tests/test_additional_utilities.py` (`test_str_width_decimals_rounding_and_overflow`); suite completa (158) e a do AdvPLab (245).

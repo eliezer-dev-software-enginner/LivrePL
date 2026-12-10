@@ -23,6 +23,7 @@ As 23 novas funcoes sao SToD, DToS, Day, Month, Year, Right, Replicate, RAt, LTr
 
 ## Comportamento e limites
 
+- `Str(n, [nTam], [nDec])` alinha a direita como no AdvPL: sem tamanho, a parte inteira ocupa 10 posicoes (`Str(10)` = `"        10"`) e as casas do numero vem depois (`Str(10.5)` = `"        10.5"`; resultado de conta com dizima, como `1/3`, sai com 2 casas, o `SET DECIMALS` padrao). Com tamanho, usa `nDec` casas (padrao 0), arredonda a metade para longe do zero e devolve asteriscos se nao couber. `StrZero` usa o mesmo arredondamento.
 - `AdvPLDate` representa datas entre 01/01/0100 e 31/12/2999, inclusive uma data vazia distinta de NIL. Date() usa o relogio do sistema. Data + numero inteiro desloca dias; data - data retorna quantidade de dias. Erros de tipo e de intervalo produzem AdvPLRuntimeError.
 - CToD/DToC usam DD/MM/AAAA por padrao. O atributo `Interpreter.date_format` permite outro formato Python em integracoes; comandos AdvPL SET DATE/SET CENTURY ainda nao sao interpretados. CToD/SToD invalidos retornam data vazia; DToC de data vazia retorna texto vazio e DToS retorna oito espacos.
 - Type avalia expressoes suportadas pelo parser no escopo atual, incluindo LOCAL/PRIVATE. Variaveis ausentes e expressoes invalidas retornam U. ValType identifica datas, blocos e objetos como D/B/O.
