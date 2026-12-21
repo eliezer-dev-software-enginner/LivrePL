@@ -19,10 +19,12 @@ class ParseError(Exception):
 # ---------- Nós da AST ----------
 
 class Program:
-    def __init__(self, functions, classes=None, methods=None):
+    def __init__(self, functions, classes=None, methods=None, file_statics=None):
         self.functions = functions
         self.classes = classes or []
         self.methods = methods or []
+        # STATIC declarado antes da primeira funcao: visivel em todo o fonte
+        self.file_statics = file_statics or []
 
 class FunctionDecl:
     def __init__(self, name, params, body, kind="FUNCTION", annotations=None):
@@ -255,9 +257,17 @@ class Parser:
 
     # --- ponto de entrada ---
     def parse_program(self):
-        functions, classes, methods = [], [], []
+        functions, classes, methods, file_statics = [], [], [], []
         self.skip_newlines()
         while not self.at(TokenType.EOF):
+            if (not functions and not methods and self.at(TokenType.STATIC)
+                    and self.peek(1).type == TokenType.IDENTIFIER):
+                # STATIC de arquivo (antes da primeira funcao), como no Clipper.
+                # Depois de uma funcao, o STATIC pertence ao corpo dela.
+                decl = self.parse_vardecl()
+                file_statics.extend(decl if isinstance(decl, list) else [decl])
+                self.skip_terminator()
+                continue
             if self.is_annotation_start():
                 annotations = []
                 while self.is_annotation_start():
@@ -280,7 +290,7 @@ class Parser:
             else:
                 functions.append(self.parse_function())
             self.skip_newlines()
-        return Program(functions, classes, methods)
+        return Program(functions, classes, methods, file_statics)
 
     def is_function_start(self):
         # Um novo bloco de topo começa em: FUNCTION, STATIC FUNCTION,
@@ -403,6 +413,8 @@ class Parser:
             return self.parse_print()
         if self.is_default_command():
             return self.parse_default()
+        if self.is_try_exception_start():
+            return self.parse_try_exception()
         if self.is_word("TRY") and self.peek(1).type in (TokenType.NEWLINE, TokenType.EOF):
             return self.parse_try()
         if self.is_word("BREAK") and self.peek(1).type in (TokenType.NEWLINE, TokenType.EOF):
@@ -463,6 +475,71 @@ class Parser:
         else:
             raise ParseError(f"Esperado ENDTRY (linha {self.current().line})")
         return self.located(TryStmt(body, catch_var, catch_body, finally_body), line)
+
+    # --- TRYEXCEPTION.CH (TOTVS) ---
+    # TryException / Try Exception ... CatchException [Using oErro] / Catch Exception ...
+    # EndException / End Exception / End Try / EndTry [NoDelStackError].
+    # O .ch monta um BEGIN SEQUENCE com ErrorBlock que desvia o erro para o RECOVER e
+    # entrega o objeto de erro; aqui vira o mesmo TryStmt do TRY/CATCH do TLPP.
+
+    def _at_line_end(self, offset=0):
+        return self.peek(offset).type in (TokenType.NEWLINE, TokenType.EOF)
+
+    def is_try_exception_start(self):
+        return ((self.is_word("TRYEXCEPTION") and self._at_line_end(1))
+                or (self.is_word("TRY") and self.is_word("EXCEPTION", 1) and self._at_line_end(2)))
+
+    def _try_exception_catch_size(self):
+        """Tokens da clausula de catch na posicao atual (0 = nao e catch)."""
+        if self.is_word("CATCHEXCEPTION"):
+            return 1
+        if self.is_word("CATCH") and self.is_word("EXCEPTION", 1):
+            return 2
+        return 0
+
+    def _try_exception_end_size(self):
+        """Tokens do fechamento na posicao atual (0 = nao e fechamento)."""
+        if self.is_word("ENDEXCEPTION") or self.is_word("ENDTRY"):
+            size = 1
+        elif self.at(TokenType.END) and (self.is_word("EXCEPTION", 1) or self.is_word("TRY", 1)):
+            size = 2
+        else:
+            return 0
+        if self.is_word("NODELSTACKERROR", size):
+            size += 1
+        return size if self._at_line_end(size) else 0
+
+    def _parse_try_exception_block(self, line):
+        stmts = []
+        self.skip_newlines()
+        while not (self._try_exception_catch_size() or self._try_exception_end_size()):
+            if self.at(TokenType.EOF) or self.is_function_start():
+                raise ParseError(f"TryException sem EndException (linha {line})")
+            self._add_statement(stmts)
+            self.skip_terminator()
+        return stmts
+
+    def parse_try_exception(self):
+        line = self.current().line
+        self.advance()
+        if self.is_word("EXCEPTION"):
+            self.advance()
+        self.skip_terminator()
+        body = self._parse_try_exception_block(line)
+        catch_var, catch_body = None, []
+        size = self._try_exception_catch_size()
+        if size:
+            for _ in range(size):
+                self.advance()
+            if self.at(TokenType.USING):
+                self.advance()
+                catch_var = self.expect(TokenType.IDENTIFIER).value
+            self.skip_terminator()
+            catch_body = self._parse_try_exception_block(line)
+        for _ in range(self._try_exception_end_size()):
+            self.advance()
+        # Sem CatchException o erro e descartado e a execucao segue depois do bloco.
+        return self.located(TryStmt(body, catch_var, catch_body, None), line)
 
     def is_default_command(self):
         # "Default x := valor" (comando do protheus.ch/common.ch). Uma variavel chamada
@@ -638,8 +715,30 @@ class Parser:
                 exprs.append(self.parse_expr())
         return PrintStmt(exprs, newline)
 
+    def _at_increment(self):
+        """'++' ou '--' (dois tokens colados) na posicao atual: devolve '+=' ou '-='."""
+        first, second = self.current(), self.peek(1)
+        for kind, op in ((TokenType.PLUS, "+="), (TokenType.MINUS, "-=")):
+            if first.type == kind and second.type == kind and first.line == second.line:
+                return op
+        return None
+
     def parse_assign_or_call(self):
+        # ++x / --x e x++ / x-- como comando: o mesmo que x += 1 / x -= 1.
+        # Como expressao (y := x++), continuam sem suporte.
+        op = self._at_increment()
+        if op:
+            line = self.current().line
+            self.advance()
+            self.advance()
+            target = self.parse_postfix()
+            return Assign(target, op, self.located(Literal(1), line))
         expr = self.parse_postfix()
+        op = self._at_increment()
+        if op and self._at_line_end(2):
+            self.advance()
+            self.advance()
+            return Assign(expr, op, self.located(Literal(1), getattr(expr, "line", None)))
         if self.at(TokenType.ASSIGN, TokenType.PLUS_ASSIGN, TokenType.MINUS_ASSIGN):
             op = self.advance().value
             value = self.parse_expr()

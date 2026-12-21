@@ -95,6 +95,7 @@ def discover_source_units(path):
 def compile_sources(source_units, name_profile="modern"):
     combined = Program([])
     combined.static_functions = {}
+    combined.file_statics = {}
     policy = NamePolicy(name_profile)
     for source_name, source in source_units:
         source_name = str(source_name)
@@ -107,6 +108,7 @@ def compile_sources(source_units, name_profile="modern"):
         for declaration in (*program.functions, *program.methods):
             declaration.source_path = source_name
         combined.static_functions[source_name] = [f for f in program.functions if f.kind == "STATIC"]
+        combined.file_statics[source_name] = program.file_statics
         combined.functions.extend(f for f in program.functions if f.kind != "STATIC")
         combined.classes.extend(program.classes)
         combined.methods.extend(program.methods)

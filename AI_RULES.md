@@ -2,16 +2,18 @@
 
 ## Regra 1: Commit e push liberados
 
-Autorizacao permanente do usuario (26/11/2026): commit e `git push origin main` podem ser
-feitos a qualquer dia e horario, sem pedir de novo, depois de validar a mudanca.
+Autorizacao permanente do usuario (26/11/2026, renovada em 04/12/2026): commit e push na
+branch `dev` podem ser feitos a qualquer dia e horario, sem pedir de novo, depois de validar a
+mudanca. A `main` e do usuario: so ele integra a `dev` nela e publica. Nao fazer push, merge
+nem rebase na `main`, nem `push --force`.
 
 Fluxo:
 
 1. Rodar `python -m unittest discover -s tests -v` (e a regressao basica, quando a mudanca
    tocar o interpretador) e confirmar que passou
-2. Conferir `git rev-parse --show-toplevel`, o remoto e a branch
+2. Conferir `git rev-parse --show-toplevel`, o remoto e a branch (deve ser a `dev`)
 3. Fazer commit com mensagem clara e descritiva
-4. Rodar `git push origin main` e informar o commit enviado
+4. Rodar `git push origin dev` e informar o commit enviado
 
 Nao fazer push de mudanca com teste falhando nem de alteracoes alheias a tarefa.
 

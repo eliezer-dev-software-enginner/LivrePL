@@ -209,3 +209,37 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
 - **Contexto:** a FAT010 usa `DisarmTransaction()` + `Break` dentro de `Begin Transaction` e `StrTokArr` para ler as opcoes `X3_CBOX`.
 - **Decisoes:** `BEGIN TRANSACTION ... END TRANSACTION` vira o no `TransactionStmt` (o comando do Protheus abre um `BEGIN SEQUENCE`): `Break` segue para depois do bloco; o interpretador chama `begin_transaction`, `end_transaction` e, quando um erro atravessa o bloco, `abort_transaction`, vazios aqui e sobrescritos por quem simula tabelas (AdvPLab). `StrTokArr` segue o TDN, conferido com a imagem do exemplo: cada caractere do token separa e tokens vazios sao descartados.
 - **Validacao:** suite completa (135).
+
+## 2026-12-02 — Sintaxe de fontes Protheus reais (importador NFCom, IRRF, Reclamacao)
+
+- **Contexto:** os fontes do importador NFCom e do IRRF da Hughes nao passavam nem na validacao de sintaxe: `Static` no topo do arquivo, `#DEFINE ST_OK 1 // comentario` (o comentario entrava na substituicao e engolia o resto da linha), `TryException ... CatchException Using oErro ... EndException` e `aResCarga[nStatus]++`. Um `#define` com `"\spool\"` derrubava o pre-processador (`re.PatternError`), e os erros apontavam linhas erradas porque as diretivas eram removidas.
+- **Decisoes:**
+  - `Static` antes da primeira funcao e de arquivo, como no Clipper: visivel em todas as funcoes, metodos e blocos do fonte, e so dele; inicializado uma vez, ao criar o interpretador. Depois de uma funcao, continua sendo STATIC daquela funcao.
+  - `TryException` segue o `TRYEXCEPTION.CH` da TOTVS (conferido no pacote de fontes 12.1.2410): o .ch monta um `BEGIN SEQUENCE` com `ErrorBlock` que desvia para o `RECOVER` e entrega o objeto de erro. Reaproveita o `TryStmt`, sem implementar `#xcommand`. Sem `CatchException`, o erro e descartado, como no .ch.
+  - `++`/`--` so como comando (o caso real); como expressao continua erro de sintaxe, para nao aceitar algo que o interpretador nao avaliaria certo.
+  - Diretivas viram linha vazia em vez de sumir. O AdvPLab, que compensava inserindo linhas, foi ajustado no mesmo dia.
+- **Validacao:** suite completa (149); `UHGCOMFG.PRW` e `UHGJOB01.PRW` validam sem alteracao no AdvPLab.
+
+## 2026-12-02 — ASort, IsDigit, IsAlpha, DecodeUTF8 e nativas com argumento @
+
+- **Contexto:** o job do importador NFCom (Hughes) usa `ASort`, `IsDigit` e `DecodeUTF8`; o AdvPLab precisava de um `XmlParser` que grava o erro em `@cErro`, e o interpretador so deixava `FreeObj` receber `@`.
+- **Decisoes:** as quatro funcoes sao da linguagem e ficam em `standard_library.py`. A excecao de `FreeObj` virou uma marca na funcao (`accepts_references = True`), para um ambiente que estende o LivrePL declarar nativas que gravam em argumentos sem mexer no interpretador.
+- **Validacao:** suite completa (156).
+
+## 2026-12-02 — IIf em curto-circuito e PCount dentro de blocos
+
+- **Contexto:** a tela NFCOMA01 (Hughes) usa o `bSetGet` classico `{|u| IIf(PCount() > 0, cTxtLog := u, cTxtLog)}`. O `IIf` era uma nativa comum (avaliava os dois ramos e a atribuicao apagava o texto) e `PCount()` no bloco sempre dava 0.
+- **Decisoes:** `IIf(c, a, b)` com tres argumentos e avaliado pelo interpretador, so no ramo escolhido; a nativa continua para chamadas indiretas. O frame do bloco guarda quantos argumentos o `Eval` passou.
+- **Validacao:** suite completa (157) e regressao basica.
+
+## 2026-12-04 — Push na branch `dev`
+
+- **Decisao do usuario:** em todos os projetos, o trabalho vai para a branch `dev`; so ele integra na `main`. O push na `dev` do LivrePL continua liberado a qualquer dia e horario.
+- **Mudanca:** `AI_RULES.md` (Regra 1) troca `git push origin main` por `git push origin dev` e proibe push, merge e rebase na `main`.
+
+## 2026-12-10 — Str com tamanho, decimais e alinhamento do AdvPL
+
+- **Contexto:** num exercicio do AdvPLab, `Str(7898, 12, 2)` devolveu `7898`: a nativa ignorava tamanho e decimais e nunca alinhava a direita. Fontes que montam texto com `Str` sem `AllTrim` saiam diferentes do Protheus.
+- **Decisoes:** `Str` foi para `standard_library.py` com o comportamento do AdvPL: sem tamanho, parte inteira em 10 posicoes mais as casas do numero; com tamanho, `nDec` casas (padrao 0), arredondamento da metade para longe do zero (`Decimal`, `ROUND_HALF_UP`) e asteriscos quando nao cabe. Sem tamanho, um numero com mais de 8 casas (dizima de conta) sai com 2 casas, o `SET DECIMALS` padrao, porque o interpretador nao guarda quantas casas o literal tinha. `StrZero` passou a usar o mesmo arredondamento (antes `2.675` virava `2.67` pelo arredondamento binario do Python). `-0.00` sai sem sinal.
+- **Efeito:** `"Total: " + Str(n)` agora tem os espacos do Protheus; quem quer o numero sem espacos usa `AllTrim(Str(n))`, como no AdvPL.
+- **Validacao:** `tests/test_additional_utilities.py` (`test_str_width_decimals_rounding_and_overflow`); suite completa (158) e a do AdvPLab (245).

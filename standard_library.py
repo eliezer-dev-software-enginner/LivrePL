@@ -1,3 +1,4 @@
+import functools
 import base64
 import hashlib
 import binascii
@@ -5,6 +6,7 @@ import errno
 import os
 import re
 from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 
 if __package__:
     from .advpl_date import AdvPLDate
@@ -151,6 +153,34 @@ def build_utilities(runtime):
                 return index + 1
         return 0
 
+    def b_asort(args):
+        # ASort(aArray, [nInicio], [nQtd], [bOrdem]): ordena no lugar e devolve o array.
+        # bOrdem recebe dois elementos e devolve .T. quando o primeiro vem antes.
+        count("ASort", args, 1, 4)
+        values = array("ASort", args[0])
+        start, end = array_range("ASort", values, args, 1)
+        order = args[3] if len(args) > 3 else None
+        if order is not None and not isinstance(order, AdvPLBlock):
+            raise AdvPLRuntimeError("ASort espera bloco de ordenacao ou NIL")
+
+        def compare(left, right):
+            if order is not None:
+                if truthy(runtime.invoke_block(order, [left, right])):
+                    return -1
+                return 1 if truthy(runtime.invoke_block(order, [right, left])) else 0
+            if type(left) is not type(right) and not (
+                    isinstance(left, (int, float)) and isinstance(right, (int, float))):
+                raise AdvPLRuntimeError("ASort sem bloco exige elementos do mesmo tipo")
+            return (left > right) - (left < right)
+
+        values[start:end] = sorted(values[start:end], key=functools.cmp_to_key(compare))
+        return values
+
+    def first_char(name, args):
+        count(name, args, 1)
+        value = text(name, args[0])
+        return value[:1]
+
     def b_errorblock(args):
         count("ErrorBlock", args, 0, 1)
         previous = runtime._error_block
@@ -178,6 +208,8 @@ def build_utilities(runtime):
         if isinstance(args[0], VariableReference):
             args[0].set(None)
         return None
+
+    b_freeobj.accepts_references = True
 
     def b_transform(args):
         count("Transform", args, 2)
@@ -309,6 +341,12 @@ def build_utilities(runtime):
                 return ord(value[0])
             raise AdvPLRuntimeError("Asc exige caractere representavel em CP1252") from exc
 
+    def fixed(value, decimals):
+        """Numero com casas fixas, arredondado como o AdvPL (metade para longe do zero)."""
+        quantum = Decimal(1).scaleb(-decimals)
+        result = f"{Decimal(str(value)).quantize(quantum, rounding=ROUND_HALF_UP):f}"
+        return result[1:] if result.startswith("-") and not Decimal(result) else result
+
     def b_strzero(args):
         count("StrZero", args, 2, 3)
         if not is_number(args[0]):
@@ -317,8 +355,40 @@ def build_utilities(runtime):
         decimals = integer("StrZero", args[2]) if len(args) > 2 else 0
         if size < 0 or decimals < 0:
             raise AdvPLRuntimeError("StrZero exige tamanho e decimais nao negativos")
-        result = f"{args[0]:.{decimals}f}"
+        result = fixed(args[0], decimals)
         return "*" * size if len(result) > size else result.zfill(size)
+
+    def b_str(args):
+        """Str(nNumero, [nTamanho], [nDecimais]), alinhado a direita como no AdvPL.
+        Sem tamanho: parte inteira em 10 posicoes, mais as casas que o numero tiver
+        (Str(10) = "        10", Str(10.5) = "        10.5"; resultado de conta com
+        dizima, como 1/3, sai com 2 casas). Com tamanho: decimais
+        informados (padrao 0), arredondados; se nao couber, asteriscos."""
+        count("Str", args, 1, 3)
+        if not is_number(args[0]) or isinstance(args[0], bool):
+            raise AdvPLRuntimeError("Str espera numero")
+        value = args[0]
+        size = args[1] if len(args) > 1 else None
+        decimals = args[2] if len(args) > 2 else None
+        if size is None:
+            if decimals is not None:
+                decimals = integer("Str", decimals)
+                if decimals < 0:
+                    raise AdvPLRuntimeError("Str exige decimais nao negativos")
+                whole, _, fraction = fixed(value, decimals).partition(".")
+            else:
+                whole, _, fraction = f"{Decimal(str(value)):f}".partition(".")
+                fraction = fraction.rstrip("0") if float(value).is_integer() else fraction
+                if len(fraction) > 8:
+                    # resultado de conta (1/3): 2 casas, o SET DECIMALS padrao do AdvPL
+                    whole, _, fraction = fixed(value, 2).partition(".")
+            return whole.rjust(10) + ("." + fraction if fraction else "")
+        size = integer("Str", size)
+        decimals = 0 if decimals is None else integer("Str", decimals)
+        if size < 0 or decimals < 0:
+            raise AdvPLRuntimeError("Str exige tamanho e decimais nao negativos")
+        result = fixed(value, decimals)
+        return "*" * size if len(result) > size else result.rjust(size)
 
     def b_padc(args):
         count("PadC", args, 2, 3)
@@ -470,7 +540,12 @@ def build_utilities(runtime):
         "STRTRAN": b_strtran, "CHR": b_chr, "AT": b_at, "LEFT": b_left,
         "TYPE": b_type, "ACLONE": b_aclone, "ASCAN": b_ascan,
         "ERRORBLOCK": b_errorblock, "BREAK": b_break,
-        "ENCODEUTF8": b_encode_utf8, "FREEOBJ": b_freeobj, "TRANSFORM": b_transform,
+        "ENCODEUTF8": b_encode_utf8,
+        # Os textos ja sao Unicode aqui: DecodeUTF8 devolve o mesmo texto, como EncodeUTF8.
+        "DECODEUTF8": lambda args: b_encode_utf8(args),
+        "ASORT": b_asort,
+        "ISDIGIT": lambda args: first_char("IsDigit", args).isdigit(),
+        "ISALPHA": lambda args: first_char("IsAlpha", args).isalpha(), "FREEOBJ": b_freeobj, "TRANSFORM": b_transform,
         "CONOUT": b_conout, "ALERT": b_alert,
         "FCREATE": b_fcreate, "FWRITE": b_fwrite, "FCLOSE": b_fclose,
         "STOD": b_stod, "DTOS": b_dtos,
@@ -481,7 +556,7 @@ def build_utilities(runtime):
         "LTRIM": lambda args: trim("LTrim", "left", args),
         "RTRIM": lambda args: trim("RTrim", "right", args),
         "TRIM": lambda args: trim("Trim", "right", args),
-        "ASC": b_asc, "STRZERO": b_strzero, "PADC": b_padc,
+        "ASC": b_asc, "STR": b_str, "STRZERO": b_strzero, "PADC": b_padc,
         "ARRAY": b_array, "AFILL": b_afill, "ACOPY": b_acopy,
         "ADEL": b_adel, "AINS": b_ains, "ATAIL": b_atail, "AEVAL": b_aeval,
         "FERROR": b_ferror, "SECONDS": b_seconds,
