@@ -243,3 +243,9 @@ Este arquivo registra todas as modificacoes realizadas no projeto. Este arquivo 
 - **Decisoes:** `Str` foi para `standard_library.py` com o comportamento do AdvPL: sem tamanho, parte inteira em 10 posicoes mais as casas do numero; com tamanho, `nDec` casas (padrao 0), arredondamento da metade para longe do zero (`Decimal`, `ROUND_HALF_UP`) e asteriscos quando nao cabe. Sem tamanho, um numero com mais de 8 casas (dizima de conta) sai com 2 casas, o `SET DECIMALS` padrao, porque o interpretador nao guarda quantas casas o literal tinha. `StrZero` passou a usar o mesmo arredondamento (antes `2.675` virava `2.67` pelo arredondamento binario do Python). `-0.00` sai sem sinal.
 - **Efeito:** `"Total: " + Str(n)` agora tem os espacos do Protheus; quem quer o numero sem espacos usa `AllTrim(Str(n))`, como no AdvPL.
 - **Validacao:** `tests/test_additional_utilities.py` (`test_str_width_decimals_rounding_and_overflow`); suite completa (158) e a do AdvPLab (245).
+
+## 2026-12-31 — Atributos nativos longos no perfil `legacy10`
+
+- **Contexto:** o AdvPLab passou a usar `legacy10` por padrao em `.prw`. `oErro:Description` falhava: o interpretador grava `DESCRIPTION` inteiro, mas a leitura procurava `DESCRIPTIO`. O mesmo valia para tags longas de XML.
+- **Decisoes:** `Interpreter.attribute_key` usa o nome completo quando o objeto ja o tem e, senao, aplica o perfil. `DATA` declarada no fonte continua cortada. O padrao do LivrePL continua `modern`.
+- **Validacao:** `tests/test_name_profiles.py` e suite completa.

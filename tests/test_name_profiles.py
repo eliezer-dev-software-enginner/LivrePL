@@ -90,6 +90,23 @@ class NameProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(NameCollisionError, "AtualizaCadastroCliente.*AtualizaCadastroFornecedor"):
             run_source(source, name_profile="legacy10")
 
+    def test_legacy_reads_long_attributes_of_runtime_objects(self):
+        source = (
+            "Function Main()\n"
+            "Local oErro\n"
+            "Local cTexto := ''\n"
+            "Begin Sequence\n"
+            "UserException('falhou')\n"
+            "Recover Using oErro\n"
+            "oErro:Description := oErro:Description + '!'\n"
+            "cTexto := oErro:Description\n"
+            "End Sequence\n"
+            "Return cTexto\n"
+        )
+        for profile in ("modern", "legacy10"):
+            with self.subTest(profile=profile):
+                self.assertIn("falhou!", run_source(source, name_profile=profile))
+
 
 if __name__ == "__main__":
     unittest.main()
