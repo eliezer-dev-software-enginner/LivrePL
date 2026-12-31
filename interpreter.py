@@ -407,6 +407,12 @@ class Interpreter:
 
         raise AdvPLRuntimeError(f"Função '{name}' não encontrada")
 
+    def attribute_key(self, obj, name):
+        """Atributos criados pelo runtime (Error:Description, nos de XML) guardam o nome
+        completo; os declarados no fonte seguem o perfil de nomes."""
+        upper = name.upper()
+        return upper if upper in obj.attrs else self.name_policy.key(name)
+
     # --- classes e métodos (etapa 4) ---
     def class_chain(self, class_name_upper):
         """Do mais específico (folha) até o mais genérico (raiz), seguindo FROM."""
@@ -642,7 +648,7 @@ class Interpreter:
             obj = self.eval(target.target)
             if not isinstance(obj, AdvPLObject):
                 raise AdvPLRuntimeError("Tentativa de atribuir atributo em valor que não é objeto")
-            obj.attrs[self.name_policy.key(target.name)] = value
+            obj.attrs[self.attribute_key(obj, target.name)] = value
         else:
             raise AdvPLRuntimeError("Alvo de atribuição inválido")
 
@@ -750,7 +756,7 @@ class Interpreter:
             obj = self.eval(node.target)
             if not isinstance(obj, AdvPLObject):
                 raise AdvPLRuntimeError("Acesso de membro em valor que não é objeto")
-            upper = self.name_policy.key(node.name)
+            upper = self.attribute_key(obj, node.name)
             if upper not in obj.attrs:
                 raise AdvPLRuntimeError(
                     f"Atributo '{node.name}' não existe em objetos da classe '{obj.class_name}'"
